@@ -65,3 +65,18 @@ service's components (`stt`, and `tts` per language) and active sessions.
 | Robot shows Paused | The tab was hidden or the screen locked; tap Resume. Keep tablets on a charger with the app open. |
 | Greeting stops immediately | Room too loud for the talk-over detection: raise `NEXT_PUBLIC_BARGE_IN_LEVEL`. |
 | Greeting shown only as text | Voice output (Piper) is off or failed: check `logs/ai-service.log`; questions still work. |
+
+## Screen rotation (robot pages)
+
+The rotate button (top right on the Boy and Girl robot pages) switches between landscape and portrait; each tablet
+remembers its own choice (browser storage, key `robot-eye.orientation`). Switching never reloads the page and does
+not stop recording or the robot's voice.
+
+| What you see | Why / what to do |
+|---|---|
+| The tablet really turns, and the browser goes fullscreen | Android Chrome lets a page rotate the screen only in fullscreen, so the button enters fullscreen first. Swipe or press Back to leave fullscreen; the layout stays as chosen. |
+| The screen does not turn, but the robot layout changes shape (with dark space at the sides or top) | The browser cannot rotate the screen (laptops, iPad/iPhone, some browsers) or auto-rotate/rotation lock settings prevent it. The layout follows the choice anyway. Turn the tablet by hand, or allow auto-rotate. |
+| After reopening, the layout is right but the screen did not turn | Rotating the screen needs a tap; tap the rotate button again. |
+
+Tested in Firefox at 1280×800, 1024×600, 600×1024 and 800×1280 (layout fallback, with and without the
+Screen Orientation API). Physical rotation on the Android tablets still needs checking on the devices.

@@ -38,7 +38,7 @@ export function StatusDisplay({ model, uiLanguage, canReplay, onStop, onReplay, 
       {(model.transcript || (!isError && model.answer)) && (
         <div className="flex w-full max-w-3xl flex-col gap-1 text-center font-body text-sm sm:text-base" lang={captionLang} aria-live="polite">
           {model.transcript && <p className="line-clamp-1 text-on-surface-variant">“{model.transcript}”</p>}
-          {model.answer && !isError && <p className="line-clamp-3 text-on-surface">{model.answer}</p>}
+          {model.answer && !isError && <p className="short-clamp line-clamp-3 text-on-surface">{model.answer}</p>}
         </div>
       )}
 
@@ -87,7 +87,7 @@ export function StatusDisplay({ model, uiLanguage, canReplay, onStop, onReplay, 
             <VolumeOffIcon className="size-5 text-(--r-text)" />
             {t.actions.interrupt}
           </button>
-          <p className={`${pill} border-(--r-accent)/40 bg-surface-container-low`}>
+          <p className={`short-hide ${pill} border-(--r-accent)/40 bg-surface-container-low`}>
             <span className={`${label} text-(--r-text)`}>{r.speakingHint}</span>
           </p>
         </div>

@@ -78,6 +78,18 @@
 .card-blink { transform-box: fill-box; transform-origin: center; animation: card-blink 4.5s infinite ease-in-out; }
 .card-blink-late { transform-box: fill-box; transform-origin: center; animation: card-blink 5.1s infinite ease-in-out 1.2s; }
 .card-mouth { transform-box: fill-box; transform-origin: center; animation: card-mouth 1.8s infinite ease-in-out; }
+/* Robot page frame shorter than 700 px (e.g. portrait layout on a small landscape tablet that cannot rotate):
+   drop repeated hints and shorten captions so the eyes and microphone keep their room. */
+@container (max-height: 700px) {
+  .short-hide {
+    display: none;
+  }
+  .short-clamp {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mic-ring, .mic-ring-delayed, .speak-bar, .card-blink, .card-blink-late, .card-mouth { animation: none; }
 }

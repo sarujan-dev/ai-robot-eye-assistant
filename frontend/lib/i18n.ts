@@ -43,6 +43,7 @@ type Dict = {
     signOut: string;
     signOutConfirm: string;
     switchRobot: string;
+    rotate: string;
     companion: string;
     listeningMode: string;
     ready: string;
@@ -150,6 +151,7 @@ const en: Dict = {
     signOut: "Sign Out",
     signOutConfirm: "Sign out this device? It will need its tablet ID and code to connect again.",
     switchRobot: "Switch robot",
+    rotate: "Rotate screen",
     companion: "AI VOICE COMPANION",
     listeningMode: "LISTENING MODE",
     ready: "Ready to talk",
@@ -257,6 +259,7 @@ const ta: Dict = {
     signOut: "வெளியேறு",
     signOutConfirm: "இந்தச் சாதனத்திலிருந்து வெளியேறவா? மீண்டும் இணைக்க டேப்லெட் ID மற்றும் குறியீடு தேவைப்படும்.",
     switchRobot: "ரோபோவை மாற்று",
+    rotate: "திரையைச் சுழற்று",
     companion: "AI குரல் நண்பர்",
     listeningMode: "கேட்கும் நிலை",
     ready: "பேசத் தயார்",
@@ -364,6 +367,7 @@ const si: Dict = {
     signOut: "ඉවත් වන්න",
     signOutConfirm: "මෙම උපාංගයෙන් ඉවත් වන්නද? නැවත සම්බන්ධ වීමට ටැබ්ලට් ID සහ කේතය අවශ්‍ය වේ.",
     switchRobot: "රොබෝ මාරු කරන්න",
+    rotate: "තිරය කරකවන්න",
     companion: "AI හඬ සගයා",
     listeningMode: "සවන් දෙන ප්‍රකාරය",
     ready: "කතා කිරීමට සූදානම්",

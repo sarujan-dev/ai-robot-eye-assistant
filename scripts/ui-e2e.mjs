@@ -15,6 +15,9 @@
  *   UI_FLOW=vad node scripts/ui-e2e.mjs <vadClipsDir> <screenshotDir> [baseUrl]
  *   Measures the time from the end of speech to the automatic stop, checks pauses do not cut the question,
  *   and that silence and steady background noise never upload anything.
+ *
+ * Rotation mode: UI_FLOW=rotate node scripts/ui-e2e.mjs <clipsDir> <screenshotDir> [baseUrl] [width] [height]
+ *   UI_NO_ORIENTATION_API=1 removes screen.orientation.lock (browsers without it).
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -70,6 +73,12 @@ const PRELOAD = `() => {
     },
   };
   navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return new MediaStream(dest.stream.getAudioTracks().map((t) => t.clone())); };
+  window.__errors = [];
+  addEventListener("error", (e) => window.__errors.push(String(e.message)));
+  addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason)));
+  if (${JSON.stringify(process.env.UI_NO_ORIENTATION_API === "1")} && window.ScreenOrientation) {
+    Object.defineProperty(ScreenOrientation.prototype, "lock", { value: undefined, configurable: true });
+  }
   // Every robot state change, with its time.
   window.__states = [];
   new MutationObserver((list) => {
@@ -85,7 +94,14 @@ const PRELOAD = `() => {
   // Remember the last answer audio URL the app played.
   const play = HTMLMediaElement.prototype.play;
   window.__played = [];
-  HTMLMediaElement.prototype.play = function () { if (this.src && !this.src.startsWith("data:")) window.__played.push(this.src); return play.call(this); };
+  window.__ended = 0;
+  HTMLMediaElement.prototype.play = function () {
+    if (this.src && !this.src.startsWith("data:")) {
+      window.__played.push(this.src);
+      if (!this.__watched) { this.__watched = true; this.addEventListener("ended", () => window.__ended++); }
+    }
+    return play.call(this);
+  };
 }`;
 
 /** Median pitch (Hz) of an audio URL, measured in the page (autocorrelation over voiced frames). */
@@ -205,6 +221,93 @@ try {
   await sleep(800);
   await shot("1-select");
   step("login → robot selection", true, `layout fits screen: ${await layoutOk()}`);
+
+  if (FLOW === "rotate") {
+    const GEOMETRY = `(() => {
+      const main = document.querySelector("main[data-orientation]");
+      const f = main.getBoundingClientRect();
+      const sel = { back: '[data-action="switch-robot"]', name: "main h1", rotate: '[data-action="rotate"]', status: 'header [role="status"]',
+        language: 'header [role="radiogroup"], header .tabular-nums', eyes: "svg[data-state]", mic: 'button[data-action="mic"]', footer: "main > footer" };
+      const r = {}, outside = [], overlaps = [];
+      for (const [k, q] of Object.entries(sel)) {
+        const el = document.querySelector(q); if (!el) { outside.push(k + " missing"); continue; }
+        const b = el.getBoundingClientRect(); r[k] = b;
+        if (b.left < Math.max(0, f.left) - 1 || b.right > Math.min(innerWidth, f.right) + 1 || b.top < Math.max(0, f.top) - 1 || b.bottom > Math.min(innerHeight, f.bottom) + 1) outside.push(k);
+      }
+      const ks = Object.keys(r);
+      for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+        const a = r[ks[i]], b = r[ks[j]];
+        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps.push(ks[i] + "/" + ks[j]);
+      }
+      const scroll = document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1;
+      return { orientation: main.dataset.orientation, frame: [Math.round(f.width), Math.round(f.height)], eyesWidth: Math.round(r.eyes?.width ?? 0), outside, overlaps, scroll };
+    })()`;
+    const layout = async (label) => {
+      await sleep(500); // the 280 ms layout transition
+      const g = await ev(GEOMETRY);
+      step(`${label}: ${g.orientation} layout ${g.frame.join("×")}, eyes ${g.eyesWidth}px`, !g.outside.length && !g.overlaps.length && !g.scroll, JSON.stringify({ outside: g.outside, overlaps: g.overlaps, scroll: g.scroll }));
+      return g;
+    };
+    const rotate = async () => {
+      await click('[data-action="rotate"]');
+      await sleep(400);
+    };
+    const orientationNow = () => ev(`document.querySelector("main[data-orientation]").dataset.orientation`);
+    const robotState = () => ev(`document.querySelector("svg[data-state]")?.getAttribute("data-state")`);
+
+    await click('[data-robot-select="boy"]');
+    await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "idle"`, 20000, "ready");
+    await ev(`window.__marker = "same page"; 1`);
+    const first = await layout(`start (device ${W}×${H})`);
+    await shot(`rot-${W}x${H}-1-${first.orientation}`);
+
+    // 1-2, 5: rotate while idle, both ways
+    await rotate();
+    const second = await layout("1. after rotate (idle)");
+    await shot(`rot-${W}x${H}-2-${second.orientation}`);
+    step("1. rotate switched the layout", second.orientation !== first.orientation, `${first.orientation} → ${second.orientation}`);
+    await rotate();
+    const third = await layout("2. rotate back");
+    step("2. rotate back restored the layout", third.orientation === first.orientation);
+    step("no reload, still signed in, same robot", (await ev(`window.__marker`)) === "same page" && !(await ev(`!!document.querySelector("form input")`)) && (await ev(`document.querySelector("svg[data-state]").dataset.robot`)) === "boy");
+
+    // 6: rotate during recording: recording continues, then stops by itself and is answered
+    await loadClip("v_pause15.wav");
+    await click('button[data-action="mic"]');
+    await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "listening"`, 10000, "listening");
+    await ev(`window.__fakeMic.play("v_pause15.wav")`);
+    await sleep(900);
+    await rotate();
+    await layout("6. rotated while recording");
+    await shot(`rot-${W}x${H}-3-recording`);
+    step("6. still recording after rotate", (await robotState()) === "listening");
+    await sleep(1500);
+    await rotate(); // and back, in the pause between the two sentences
+    step("6. still recording after rotating back mid-pause", (await robotState()) === "listening");
+    await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "speaking"`, 120000, "speaking");
+    const heard = (await ev(`document.querySelector("footer p")?.innerText ?? ""`)).toLowerCase();
+    step("6. whole question recorded and answered", heard.includes("moon") && heard.includes("earth"), heard);
+
+    // 7: rotate while the robot speaks: playback continues to the end
+    await sleep(600);
+    const endedBefore = await ev("window.__ended");
+    await rotate();
+    await layout("7. rotated while speaking");
+    await shot(`rot-${W}x${H}-4-speaking`);
+    await sleep(1000);
+    step("7. still speaking 1 s after rotate", (await robotState()) === "speaking");
+    await waitFor(`["idle","completed"].includes(document.querySelector("svg[data-state]")?.getAttribute("data-state"))`, 120000, "answer finished");
+    step("7. answer audio played to its end (not cut off)", (await ev("window.__ended")) === endedBefore + 1);
+
+    // 5: persistence: reload keeps this tablet's choice
+    const before = await orientationNow();
+    await send("browsingContext.reload", { context, wait: "complete" });
+    await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "idle"`, 20000, "ready after reload");
+    step("saved orientation restored after reopening", (await orientationNow()) === before, before);
+    const errors = await ev("window.__errors");
+    step("no page errors", !errors.length, JSON.stringify(errors));
+    throw Object.assign(new Error("done"), { done: true });
+  }
 
   if (FLOW === "vad") {
     const manifest = JSON.parse(readFileSync(join(clipsDir, "manifest.json"), "utf8"));

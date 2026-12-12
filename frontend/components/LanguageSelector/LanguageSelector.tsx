@@ -43,7 +43,7 @@ export function LanguageSelector({ value, onChange, detected, autoLabel, detecte
         })}
       </div>
       {value === "auto" && detected && (
-        <p className="pr-2 font-body text-xs text-on-surface-variant">
+        <p className="short-hide pr-2 font-body text-xs text-on-surface-variant">
           {detectedLabel}: <span lang={detected} className="text-(--r-text,#c3f5ff)">{languageNames[detected]}</span>
         </p>
       )}

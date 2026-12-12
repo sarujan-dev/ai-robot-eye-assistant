@@ -86,7 +86,7 @@ Set in `frontend/.env.local` (or the environment of the build):
 | `NEXT_PUBLIC_BARGE_IN_LEVEL` / `_MS` | `0.03` / `250` | Talking over the greeting: level and duration that stop it |
 | `NEXT_PUBLIC_ERROR_HOLD_MS` | `6000` | How long errors and notices stay before waiting again |
 
-Silence detection (end of question) uses the existing `NEXT_PUBLIC_SILENCE_MS` and related settings.
+Silence detection (end of question) uses the settings in docs/VOICE_STATE_MACHINE.md ("Automatic stop").
 `QUEUE_CONCURRENCY` (root `.env`) is `1`: one question at a time across all tablets.
 
 The engine files are not in the repository: after a fresh checkout run `scripts/wakeword/install-kws-assets.sh`

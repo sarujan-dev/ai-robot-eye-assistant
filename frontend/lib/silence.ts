@@ -11,6 +11,9 @@ export interface SilenceOptions {
   holdRatio: number;
   silenceMs: number;
   minSpeechMs: number;
+  /** After speech has started, a sound must last this long to reset the silence timer, so a click, tap or
+   *  cough-like spike during the pause does not delay the stop. 0 = every loud frame resets it. */
+  resumeSpeechMs?: number;
   noSpeechTimeoutMs: number;
 }
 
@@ -21,6 +24,8 @@ const FLOOR_RISE_PER_FRAME = 1.002;
 const SMOOTHING_PER_FRAME = 0.7;
 /** The lowered "hold" threshold stays at least this far above the noise floor. */
 const HOLD_ABOVE_FLOOR = 1.6;
+/** Below this RMS the microphone delivers no signal at all (real microphones always have some noise). */
+const NO_SIGNAL = 1e-6;
 
 /**
  * Decides when a recording should end automatically. Pure logic: feed it RMS levels and timestamps.
@@ -36,6 +41,8 @@ export class SilenceDetector {
   private lastTick: number | null = null;
   private speechMs = 0;
   private lastLoudAt: number | null = null;
+  /** Length of the current unbroken run of loud frames. */
+  private loudRunMs = 0;
   private smoothed: number | null = null;
   private floor: number | null = null;
 
@@ -47,20 +54,34 @@ export class SilenceDetector {
     this.lastTick = now;
     const frames = dt / FRAME_MS;
 
+    // A freshly opened microphone reports exact zeros until audio arrives. That is "no data yet", not a silent
+    // room: taking it as the noise floor would pin the floor at 0 and turn steady background noise into "speech".
+    if (rms < NO_SIGNAL && this.floor === null) {
+      return now - this.startedAt >= this.opts.noSpeechTimeoutMs ? "no_speech" : "waiting";
+    }
+
     // Noise floor: the smoothed level's running minimum, which slowly rises again.
     const keep = Math.pow(SMOOTHING_PER_FRAME, Math.max(frames, 1));
     this.smoothed = this.smoothed === null ? rms : keep * this.smoothed + (1 - keep) * rms;
     this.floor =
       this.floor === null || this.smoothed < this.floor ? this.smoothed : this.floor * Math.pow(FLOOR_RISE_PER_FRAME, frames);
 
+    const wasSpeaking = this.heardSpeech;
     if (rms >= this.threshold) {
+      this.loudRunMs += dt;
       this.speechMs += dt;
-      this.lastLoudAt = now;
+      // Before speech is confirmed every loud frame counts (minSpeechMs filters clicks); after it, only a sound
+      // as long as a syllable resets the silence timer. During continuous speech the run is long anyway.
+      if (!wasSpeaking || this.loudRunMs >= (this.opts.resumeSpeechMs ?? 0)) this.lastLoudAt = now;
+    } else {
+      this.loudRunMs = 0;
     }
 
     if (!this.heardSpeech) {
       return now - this.startedAt >= this.opts.noSpeechTimeoutMs ? "no_speech" : "waiting";
     }
+    // A sound is in progress: do not stop until it is clear whether it is a click or the user speaking again.
+    if (this.loudRunMs > 0) return "speaking";
     return this.lastLoudAt !== null && now - this.lastLoudAt >= this.opts.silenceMs ? "stop" : "speaking";
   }
 

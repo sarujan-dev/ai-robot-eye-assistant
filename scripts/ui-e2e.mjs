@@ -10,6 +10,11 @@
  *
  * One-question mode (several can run at once, one per simulated tablet):
  *   UI_FLOW=ask UI_TABLET=ui-test-2 UI_PORT=9272 UI_ROBOT=girl UI_CLIP=q_ai.wav node scripts/ui-e2e.mjs ...
+ *
+ * Automatic-stop mode (clips + manifest.json with each clip's speech end, from a clip generator):
+ *   UI_FLOW=vad node scripts/ui-e2e.mjs <vadClipsDir> <screenshotDir> [baseUrl]
+ *   Measures the time from the end of speech to the automatic stop, checks pauses do not cut the question,
+ *   and that silence and steady background noise never upload anything.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -55,9 +60,21 @@ const PRELOAD = `() => {
       const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       cache.set(name, await ctx.decodeAudioData(bin.buffer));
     },
-    play(name) { const s = ctx.createBufferSource(); s.buffer = cache.get(name); s.connect(dest); s.start(); return cache.get(name).duration * 1000; },
+    play(name) { const s = ctx.createBufferSource(); s.buffer = cache.get(name); s.connect(dest); s.start(); window.__clipStart = performance.now(); return cache.get(name).duration * 1000; },
+    noise(gain) {
+      if (window.__noise) { window.__noise.stop(); window.__noise = null; }
+      if (!gain) return;
+      const b = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), x = b.getChannelData(0);
+      for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * gain;
+      const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(dest); s.start(); window.__noise = s;
+    },
   };
   navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return new MediaStream(dest.stream.getAudioTracks().map((t) => t.clone())); };
+  // Every robot state change, with its time.
+  window.__states = [];
+  new MutationObserver((list) => {
+    for (const m of list) if (m.attributeName === "data-state") window.__states.push([m.target.getAttribute("data-state"), performance.now()]);
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
   // Record which voice each question asked for (form field "voice").
   window.__voices = [];
   const f = window.fetch;
@@ -188,6 +205,62 @@ try {
   await sleep(800);
   await shot("1-select");
   step("login → robot selection", true, `layout fits screen: ${await layoutOk()}`);
+
+  if (FLOW === "vad") {
+    const manifest = JSON.parse(readFileSync(join(clipsDir, "manifest.json"), "utf8"));
+    await click('[data-robot-select="boy"]');
+    await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "idle"`, 20000, "ready");
+    const leftListening = async (ms) => {
+      await waitFor(`(() => { const s = document.querySelector("svg[data-state]")?.getAttribute("data-state"); return s && s !== "listening"; })()`, ms, "recording to end");
+      // The first state after listening (uploading can be too brief to see by polling).
+      return ev(`(() => { const i = window.__states.findIndex(([s]) => s === "listening"); return window.__states.slice(i + 1).find(([s]) => s !== "listening"); })()`);
+    };
+    const tapAndListen = async () => {
+      await ev(`window.__states.length = 0`);
+      await click('button[data-action="mic"]');
+      await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "listening"`, 10000, "listening");
+      return ev(`window.__states.find(([s]) => s === "listening")?.[1] ?? performance.now()`);
+    };
+    const settle = () => waitFor(`["idle","completed","error"].includes(document.querySelector("svg[data-state]")?.getAttribute("data-state"))`, 240000, "answer finished");
+
+    const speak = async (clip, label, mustHear) => {
+      await loadClip(`${clip}.wav`);
+      await tapAndListen();
+      await sleep(400);
+      await ev(`window.__fakeMic.play(${JSON.stringify(clip + ".wav")})`);
+      const [next, at] = await leftListening(20000);
+      const speechEnd = await ev(`window.__clipStart + ${manifest[clip].speechEndS * 1000}`);
+      const stopDelay = Math.round(at - speechEnd);
+      await settle();
+      const heard = (await ev(`document.querySelector("footer p")?.innerText ?? ""`)).toLowerCase();
+      const ok = ["uploading", "transcribing"].includes(next) && stopDelay >= 1800 && stopDelay <= 2500 && mustHear.every((w) => heard.includes(w));
+      step(`${label}: auto-stop ${stopDelay} ms after speech ended`, ok, `next state: ${next}; heard: ${heard}`);
+    };
+
+    await speak("v_normal", "1-2. normal question", ["france"]);
+    await speak("v_pause1", "3. 1 s pause, then more speech", ["moon", "earth"]);
+    await speak("v_pause15", "4. 1.5 s pause, then more speech", ["moon", "earth"]);
+    await speak("v_multi", "5. three sentences, 0.7 s and 1.2 s pauses", ["question", "lanka", "largest"]);
+
+    const silent = async (label) => {
+      const uploads = await ev("window.__voices.length");
+      const t0 = await tapAndListen();
+      const [next, at] = await leftListening(15000);
+      await sleep(500);
+      const notice = await ev(`document.querySelector("footer")?.innerText ?? ""`);
+      const uploaded = (await ev("window.__voices.length")) - uploads;
+      step(`${label}: ended after ${((at - t0) / 1000).toFixed(1)} s, uploads: ${uploaded}`, next === "idle" && uploaded === 0, `state: ${next}; shown: ${notice.replace(/\s+/g, " ").slice(0, 120)}`);
+    };
+    await silent("6. silent after the tap");
+    await shot("vad-silent");
+
+    await ev(`window.__fakeMic.noise(0.025)`); // steady fan/traffic-like noise, RMS ~0.014
+    await sleep(1500);
+    await silent("7a. background noise only");
+    await speak("v_normal", "7b. question over background noise", ["france"]);
+    await ev(`window.__fakeMic.noise(0)`);
+    throw Object.assign(new Error("done"), { done: true });
+  }
 
   if (FLOW === "ask") {
     const robot = process.env.UI_ROBOT ?? "boy";

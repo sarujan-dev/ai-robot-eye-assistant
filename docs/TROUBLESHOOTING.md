@@ -35,7 +35,7 @@ service's components (`stt`, and `tts` per language) and active sessions.
 | Tablet shows | Likely cause | Fix |
 |---|---|---|
 | "Speech recognition is not available right now." | AI service not running, or Whisper model missing | Start `ai-service` (`.venv/bin/python main.py`); check `models/whisper-small` exists (`scripts/download_models.py whisper small`). |
-| "I didn't catch that." / "That was too short." | Silence, or speech under 0.3 s | Speak closer to the tablet; the recording stops 1.8 s after you stop talking. |
+| "I didn't catch that." / "That was too short." | Silence, or speech under 0.3 s | Speak closer to the tablet; the recording stops 2 s after you stop talking. |
 | Wrong words in Sinhala | Whisper `small` cannot transcribe Sinhala reliably | Known limitation (see `docs/HARDWARE.md`). Select සිංහල on the tablet to skip language detection. |
 | "The assistant is not available right now." | `claude` CLI not found on PATH for the backend | Check `CLAUDE_CLI_PATH`; run `claude --version` as the same user. |
 | "I couldn't come up with an answer." | CLI login expired, usage limit reached, or network down | Run `claude` once in a terminal and check it answers; the backend log line "pipeline stage failed" has the CLI's own error. |

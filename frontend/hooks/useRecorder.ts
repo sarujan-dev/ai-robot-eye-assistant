@@ -108,6 +108,7 @@ export function useRecorder(opts: { levelRef: RefObject<number>; onAutoStop: (re
       maxThreshold: clientConfig.silenceMaxThreshold,
       holdRatio: 0.6,
       silenceMs: clientConfig.silenceMs,
+      resumeSpeechMs: clientConfig.resumeSpeechMs,
       minSpeechMs: clientConfig.minSpeechMs,
       noSpeechTimeoutMs: clientConfig.noSpeechTimeoutMs,
     });

@@ -80,3 +80,9 @@ export const SpinnerIcon = ({ className }: P) => (
     <path d="M12 3a9 9 0 1 0 9 9" />
   </svg>
 );
+export const ScreenRotationIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="8.5" y="4" width="7" height="12" rx="1.5" transform="rotate(-45 12 10)" />
+    <path d="M3 13a9 9 0 0 0 6.5 8l-1.3-2.4M21 11a9 9 0 0 0-6.5-8l1.3 2.4" />
+  </svg>
+);

@@ -4,8 +4,10 @@
  */
 .eyes {
   --level: 0;
+  /* Fills its box; the drawing keeps its shape (viewBox) and stays centred when the box is shrunk. */
+  display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   overflow: visible;
 }
 .eyes[data-robot="boy"] {

@@ -1,0 +1,104 @@
+// Robot Eye Assistant — data model (SQLite).
+// Change the schema, then run: npx prisma migrate dev --name <change>
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// A physical tablet registered with the server (expected: 4).
+model Tablet {
+  id           String    @id @default(cuid())
+  label        String    @unique // e.g. "tablet-1"
+  /// SHA-256 hash of the tablet's pairing secret. The raw secret is never stored.
+  secretHash   String
+  enabled      Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime?
+  sessions     Session[]
+}
+
+/// One conversation session on one tablet. Conversation history never crosses sessions.
+model Session {
+  id         String                @id @default(cuid())
+  tabletId   String
+  tablet     Tablet                @relation(fields: [tabletId], references: [id], onDelete: Cascade)
+  /// SHA-256 hash of the session bearer token.
+  tokenHash  String                @unique
+  language   String? // manual override: "ta" | "en" | "si"; null = auto-detect
+  createdAt  DateTime              @default(now())
+  expiresAt  DateTime
+  endedAt    DateTime?
+  messages   ConversationMessage[]
+  requests   VoiceRequest[]
+
+  @@index([tabletId, createdAt])
+}
+
+model ConversationMessage {
+  id        String        @id @default(cuid())
+  sessionId String
+  session   Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String // "user" | "assistant"
+  text      String
+  language  String // "ta" | "en" | "si"
+  requestId String?
+  request   VoiceRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  createdAt DateTime      @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+model VoiceRequest {
+  id                 String                @id @default(cuid())
+  sessionId          String
+  session            Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// Client-generated key that makes resubmissions (double taps, network retries) idempotent.
+  idempotencyKey     String
+  status             String // accepted|queued|transcribing|thinking|generating_audio|completed|error|cancelled
+  /// Language the tablet asked for: "auto" | "ta" | "en" | "si"
+  languageHint       String                @default("auto")
+  transcript         String?
+  detectedLanguage   String?
+  languageConfidence Float?
+  responseLanguage   String?
+  responseText       String?
+  errorCode          String?
+  errorMessage       String? // sanitized; never contains secrets or stack traces
+  // Per-stage timings in milliseconds (for performance reporting)
+  uploadMs           Int?
+  preprocessMs       Int?
+  sttMs              Int?
+  llmMs              Int?
+  ttsMs              Int?
+  totalMs            Int?
+  createdAt          DateTime              @default(now())
+  completedAt        DateTime?
+  audioFiles         AudioFile[]
+  messages           ConversationMessage[]
+
+  @@unique([sessionId, idempotencyKey])
+  @@index([status, createdAt])
+}
+
+/// Metadata for temporary audio (uploaded input and generated responses). Files expire.
+model AudioFile {
+  id         String       @id @default(cuid())
+  requestId  String
+  request    VoiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind       String // "input" | "response"
+  mimeType   String
+  sizeBytes  Int
+  durationMs Int?
+  /// Path relative to STORAGE_DIR; never exposed to clients.
+  storagePath String
+  createdAt  DateTime     @default(now())
+  expiresAt  DateTime
+  deletedAt  DateTime?
+
+  @@index([expiresAt])
+}

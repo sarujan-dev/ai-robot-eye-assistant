@@ -1,0 +1,21 @@
+# Versions tested together on 2026-12-11 (Python 3.12, CPU only).
+
+# Service framework
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+pydantic-settings==2.16.4
+
+# Speech-to-text (multilingual Whisper via CTranslate2). Audio is decoded by FFmpeg, not PyAV:
+# faster-whisper's PyAV-based decoder is incompatible with the current PyAV release.
+faster-whisper==1.2.1
+ctranslate2==4.9.2
+numpy==2.5.5
+huggingface-hub==2.7.0  # model downloads (scripts/download_models.py only)
+
+# Text-to-speech (GPL-3.0 engine; voices are separate files with their own licences, see docs/HARDWARE.md)
+piper-tts==1.9.0
+
+# Dev
+pytest==9.2.0
+httpx==0.29.0

@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), var(--font-tamil), var(--font-sinhala), system-ui, sans-serif;
+  --font-display: var(--font-orbitron), var(--font-geist-sans), sans-serif;
+}
+
+/* Registered so the robot eye's colours can transition smoothly between states. */
+@property --eye-primary { syntax: "<color>"; inherits: true; initial-value: #22d3ee; }
+@property --eye-secondary { syntax: "<color>"; inherits: true; initial-value: #0ea5e9; }
+@property --eye-accent { syntax: "<color>"; inherits: true; initial-value: #a855f7; }
+@property --eye-core { syntax: "<color>"; inherits: true; initial-value: #e0fbff; }
+@property --eye-line { syntax: "<color>"; inherits: true; initial-value: #67e8f9; }
+
+html,
+body {
+  background: #030712;
+  color: #e2e8f0;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Dark backdrop: soft cyan/purple light and a faint technical grid. No images, no filters. */
+.robot-backdrop {
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 45%, rgba(34, 211, 238, 0.1), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 80% 85%, rgba(168, 85, 247, 0.1), transparent 70%),
+    linear-gradient(rgba(103, 232, 249, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(103, 232, 249, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
+    #030712;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}

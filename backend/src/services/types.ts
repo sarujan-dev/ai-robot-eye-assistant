@@ -1,0 +1,39 @@
+export type Language = "ta" | "en" | "si";
+export type LanguageChoice = Language | "auto";
+export const LANGUAGE_CHOICES = ["auto", "ta", "en", "si"] as const;
+
+/** The authenticated caller of a request or socket. */
+export interface SessionContext {
+  sessionId: string;
+  /** Tablet label, e.g. "tablet-1". This is the tablet ID used in events and logs. */
+  tabletId: string;
+  tabletDbId: string;
+}
+
+export type RequestStatus =
+  | "accepted"
+  | "queued"
+  | "transcribing"
+  | "thinking"
+  | "generating_audio"
+  | "completed"
+  | "error";
+
+export const TERMINAL_STATUSES: ReadonlySet<RequestStatus> = new Set(["completed", "error"]);
+
+/** Server → tablet events (see docs/API.md). Every event is delivered only to the owning session's room. */
+export type VoiceEvent =
+  | { type: "voice:accepted" }
+  | { type: "voice:queued"; position: number }
+  | { type: "voice:transcribing" }
+  | { type: "voice:thinking"; transcript: string; language: Language }
+  | { type: "voice:generating-audio" }
+  | { type: "voice:completed"; audioUrl: string | null; answerText: string; language: Language }
+  | { type: "voice:error"; code: string; message: string; retryable: boolean };
+
+export interface EventTarget {
+  requestId: string;
+  clientKey: string;
+  sessionId: string;
+  tabletId: string;
+}

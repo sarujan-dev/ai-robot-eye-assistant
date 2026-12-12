@@ -1,0 +1,43 @@
+<!DOCTYPE html><meta charset="utf-8"><title>kws test</title><pre id="out">loading</pre>
+<script>
+// Runs the official sherpa-onnx browser build over the wake-word dataset, exactly like kws-sweep.cjs does in Node.
+const P = new URLSearchParams(location.search);
+const THRESHOLD = Number(P.get("t") ?? 0.2), BOOST = Number(P.get("b") ?? 1.5);
+var Module = {};
+Module.onRuntimeInitialized = async () => {
+  const out = document.getElementById("out");
+  try {
+    const kws = createKws(Module, {
+      featConfig: { samplingRate: 16000, featureDim: 80 },
+      modelConfig: { transducer: { encoder: "./encoder-epoch-12-avg-2-chunk-16-left-64.onnx", decoder: "./decoder-epoch-12-avg-2-chunk-16-left-64.onnx", joiner: "./joiner-epoch-12-avg-2-chunk-16-left-64.onnx" },
+        tokens: "./tokens.txt", provider: "cpu", modelType: "", numThreads: 1, debug: 0, modelingUnit: "cjkchar", bpeVocab: "" },
+      maxActivePaths: 4, numTrailingBlanks: 1, keywordsScore: BOOST, keywordsThreshold: THRESHOLD,
+      keywords: "▁HE Y ▁RO B O T @HEY_ROBOT",
+    });
+    const m = await (await fetch("kwsdata/manifest.json")).json();
+    const per = {};
+    let busyMs = 0, audioS = 0;
+    const files = [...m.pos.map((x) => x.file), ...m.neg.map((x) => x.file)];
+    for (const [i, f] of files.entries()) {
+      const buf = await (await fetch("kwsdata/" + f)).arrayBuffer();
+      const pcm = new Int16Array(buf, 44); // make_kws_data.py writes plain 44-byte-header PCM
+      const all = new Float32Array(pcm.length + 8000);
+      for (let j = 0; j < pcm.length; j++) all[j] = pcm[j] / 32768;
+      audioS += pcm.length / 16000;
+      const st = kws.createStream(); const hits = [];
+      const t0 = performance.now();
+      for (let j = 0; j < all.length; j += 1600) {
+        st.acceptWaveform(16000, all.subarray(j, j + 1600));
+        while (kws.isReady(st)) { kws.decode(st); if (kws.getResult(st).keyword) { hits.push((j + 1600) / 16000); kws.reset(st); } }
+      }
+      busyMs += performance.now() - t0;
+      st.free(); per[f] = hits;
+      if (i % 50 === 0) out.textContent = `${i}/${files.length}`;
+    }
+    window.__result = { threshold: THRESHOLD, boost: BOOST, per, busyMs, audioS, ua: navigator.userAgent };
+    out.textContent = "DONE";
+  } catch (e) { window.__result = { error: String(e) }; out.textContent = "ERROR " + e; }
+};
+</script>
+<script src="sherpa-onnx-kws.js"></script>
+<script src="sherpa-onnx-wasm-kws-main.js"></script>

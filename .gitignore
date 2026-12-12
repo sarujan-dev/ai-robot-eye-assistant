@@ -1,0 +1,48 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+certs/
+
+# Dependencies and builds
+node_modules/
+.next/
+dist/
+out/
+out-build/
+*.tsbuildinfo
+backend/src/generated/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Models, audio, databases — never committed
+models/
+storage/audio/*
+storage/tmp/
+storage/eval/
+!storage/audio/.gitkeep
+*.db
+*.db-journal
+*.onnx
+*.bin
+*.wav
+*.webm
+*.ogg
+*.mp3
+
+# Claude CLI sandbox working directory
+.claude-sandbox/
+
+# OS / editor
+.DS_Store
+*.log
+
+# Runtime logs
+logs/
+
+# Wake-word engine build + model (scripts/wakeword/install-kws-assets.sh)
+frontend/public/kws/sherpa-onnx-*

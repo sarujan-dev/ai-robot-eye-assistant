@@ -7,7 +7,7 @@
  *
  * Checks: manifest and installability (Chromium's own verdict), first touch tap → fullscreen, tap after leaving
  * fullscreen → fullscreen again, no fullscreen request when running as an installed app, screen wake lock taken
- * and taken again after the tablet wakes, rotate and record while fullscreen. Uses a temporary browser profile
+ * and taken again after the tablet wakes, the robot follows the way the tablet is held, recording while fullscreen. Uses a temporary browser profile
  * and a temporary tablet login; both are removed / disabled at the end, and the browser is always stopped.
  */
 import { execFileSync, spawn } from "node:child_process";
@@ -153,10 +153,18 @@ try {
   await ev("document.exitFullscreen().then(() => true)");
   await sleep(500);
   step("left fullscreen", !(await fullscreen()));
-  await tap('[data-action="rotate"]');
+  await tap("main h1");
   step("next tap → fullscreen again", await fullscreen());
-  step("rotate in fullscreen: layout switched", (await ev(`document.querySelector("main[data-orientation]").dataset.orientation`)) === "portrait");
-  await tap('[data-action="rotate"]');
+  step("no rotate button on a tablet", !(await ev(`!!document.querySelector('[data-action="rotate"]')`)));
+  // Turning the tablet: the robot follows (nothing locked)
+  const held = (w, h, angle, type) =>
+    send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: true, screenOrientation: { angle, type } });
+  await held(800, 1280, 0, "portraitPrimary");
+  await sleep(500);
+  step("tablet turned upright → portrait robot", (await ev(`document.querySelector("main[data-orientation]").dataset.orientation`)) === "portrait");
+  await held(1280, 800, 90, "landscapePrimary");
+  await sleep(500);
+  step("tablet turned sideways → landscape robot", (await ev(`document.querySelector("main[data-orientation]").dataset.orientation`)) === "landscape");
 
   // 4. Screen stays on; taken again after the tablet sleeps and wakes
   await waitFor("window.__wl.granted >= 1", 5000, "wake lock");

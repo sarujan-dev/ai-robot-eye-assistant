@@ -163,7 +163,7 @@ export function useAssistant(options: { voice?: RobotVoice } = {}) {
     dispatch({ type: "upload_started", clientKey });
     try {
       if (!t) throw new TransportError("server_unavailable");
-      const { requestId } = await t.submit({ audio: rec.blob, mimeType: rec.mimeType, clientKey, language: languageRef.current, voice: voiceRef.current });
+      const { requestId } = await t.submit({ audio: rec.blob, mimeType: rec.mimeType, clientKey, language: languageRef.current, voice: voiceRef.current, stopReason: rec.stopReason, recordedMs: Math.round(rec.durationMs) });
       dispatch({ type: "upload_succeeded", clientKey, requestId });
     } catch (err) {
       const code = err instanceof TransportError ? err.code : "upload_failed";
@@ -183,6 +183,7 @@ export function useAssistant(options: { voice?: RobotVoice } = {}) {
       try {
         const rec = await recorder.stop();
         if (!rec) return;
+        rec.stopReason = reason;
         diag("recording_stop", { reason, durationMs: Math.round(rec.durationMs), heardSpeech: rec.heardSpeech });
         const quiet = modelRef.current.handsFree ? "no_question" : "no_speech";
         if (reason === "no_speech" || !rec.heardSpeech) {

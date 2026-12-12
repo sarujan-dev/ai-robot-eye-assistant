@@ -207,11 +207,13 @@ export function createBackendTransport(): AssistantTransport {
       listener(status);
       return () => statusListeners.delete(listener);
     },
-    async submit({ audio, mimeType, clientKey, language, voice }: SubmitInput) {
+    async submit({ audio, mimeType, clientKey, language, voice, stopReason, recordedMs }: SubmitInput) {
       const form = new FormData();
       const baseMime = mimeType.split(";")[0]!.trim();
       form.append("language", language);
       if (voice) form.append("voice", voice);
+      if (stopReason) form.append("stopReason", stopReason);
+      if (recordedMs !== undefined) form.append("recordedMs", String(recordedMs));
       form.append("audio", audio, `recording.${EXT[baseMime] ?? "webm"}`);
       let res: Response;
       try {

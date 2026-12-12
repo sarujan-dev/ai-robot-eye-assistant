@@ -120,7 +120,7 @@ function StatePill({
 export function AssistantScreen() {
   useKiosk();
   const [robot, setRobot] = useRobotChoice();
-  const [orientation, toggleOrientation] = useOrientation();
+  const [orientation, toggleOrientation, canRotate] = useOrientation();
   const {
     model,
     status,
@@ -201,9 +201,8 @@ export function AssistantScreen() {
     setRobot(null);
   };
 
-  // Rotation: the page takes the chosen shape. When the device itself turned (orientation lock), that shape is
-  // simply the whole screen; when it could not, the layout is laid out in a portrait or landscape frame
-  // (no CSS rotation). Sizes inside use the frame's own units (cqw/cqh). The same elements stay mounted in both
+  // Orientation: on tablets the page follows the way the tablet is held (the frame is then the whole screen); on
+  // laptops the rotate button lays the page out in a portrait or landscape frame (no CSS rotation). Sizes inside use the frame's own units (cqw/cqh). The same elements stay mounted in both
   // layouts, so recording and playback carry on during a switch.
   const portrait = orientation === "portrait";
 
@@ -275,16 +274,18 @@ export function AssistantScreen() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={toggleOrientation}
-            data-action="rotate"
-            aria-label={r.rotate}
-            title={r.rotate}
-            className="grid size-12 shrink-0 place-items-center self-start rounded-full border border-(--r-accent)/40 bg-surface-container text-(--r-text) transition-colors duration-[180ms] [grid-area:d] hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-(--r-text)"
-          >
-            <ScreenRotationIcon className="size-6" />
-          </button>
+          {canRotate && (
+            <button
+              type="button"
+              onClick={toggleOrientation}
+              data-action="rotate"
+              aria-label={r.rotate}
+              title={r.rotate}
+              className="grid size-12 shrink-0 place-items-center self-start rounded-full border border-(--r-accent)/40 bg-surface-container text-(--r-text) transition-colors duration-[180ms] [grid-area:d] hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-(--r-text)"
+            >
+              <ScreenRotationIcon className="size-6" />
+            </button>
+          )}
         </header>
 
         {/* The robot: only two eyes, with the microphone below them in place of a mouth. */}

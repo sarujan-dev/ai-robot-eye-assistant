@@ -17,6 +17,9 @@ export interface SubmitInput {
   language: LanguageChoice;
   /** The selected robot's voice (Boy Robot = male, Girl Robot = female). */
   voice?: RobotVoice;
+  /** Diagnostics only: why recording ended, and its length. */
+  stopReason?: "silence" | "no_speech" | "max_duration" | "manual";
+  recordedMs?: number;
 }
 
 /** How the UI talks to the server. The UI never knows which implementation it has. */

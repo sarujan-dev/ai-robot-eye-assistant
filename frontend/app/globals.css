@@ -1,8 +1,85 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), var(--font-tamil), var(--font-sinhala), system-ui, sans-serif;
-  --font-display: var(--font-orbitron), var(--font-geist-sans), sans-serif;
+  --font-sans: var(--font-ubuntu), var(--font-tamil), var(--font-sinhala), system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-tamil), var(--font-sinhala), sans-serif;
+  --font-headline: var(--font-grotesk), var(--font-tamil), var(--font-sinhala), sans-serif;
+  --font-body: var(--font-ubuntu), var(--font-tamil), var(--font-sinhala), sans-serif;
+  --font-label: var(--font-mono-label), var(--font-tamil), var(--font-sinhala), monospace;
+}
+
+/* Stitch design tokens ("Futuristic Robot Voice Assistant"). */
+@theme {
+  --color-background: #080e1d;
+  --color-surface: #0d1322;
+  --color-surface-container-lowest: #070b14;
+  --color-surface-container-low: #121828;
+  --color-surface-container: #182034;
+  --color-surface-container-high: #222b42;
+  --color-surface-container-highest: #2c3650;
+  --color-on-surface: #dde2f8;
+  --color-on-surface-variant: #bac9cc;
+  --color-outline: #849396;
+  --color-outline-variant: #2f3d57;
+  --color-primary: #c3f5ff;
+  --color-primary-container: #00e5ff;
+  --color-on-primary-container: #00363d;
+  --color-secondary: #ddb8ff;
+  --color-secondary-container: #62259b;
+  --color-on-secondary-container: #f0dbff;
+  --color-tertiary-container: #f472b6;
+  --color-on-tertiary-container: #3d0026;
+  --color-error: #ffb2b8;
+  --color-error-container: #91002d;
+  --color-on-error-container: #ffdadb;
+  --color-boy-accent: #0ea5e9;
+  --color-boy-glow: #00e5ff;
+  --color-girl-accent: #c084fc;
+  --color-girl-glow: #f472b6;
+}
+
+/* Per-robot theme: Boy Robot cyan/blue, Girl Robot purple/pink. Components use these variables. */
+[data-robot="boy"] {
+  --r-accent: #0ea5e9;
+  --r-glow: #00e5ff;
+  --r-text: #c3f5ff;
+  --r-mic: #00e5ff;
+  --r-on-mic: #00363d;
+  --r-iris-hi: #c3f5ff;
+}
+[data-robot="girl"] {
+  --r-accent: #c084fc;
+  --r-glow: #f472b6;
+  --r-text: #ddb8ff;
+  --r-mic: #f472b6;
+  --r-on-mic: #3d0026;
+  --r-iris-hi: #ffe6ee;
+}
+
+@keyframes ring-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+@keyframes speak-wave {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1.4); }
+}
+@keyframes card-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+@keyframes card-mouth {
+  0%, 100% { transform: scaleY(0.6); opacity: 0.85; }
+  50% { transform: scaleY(1.2); opacity: 1; }
+}
+.mic-ring { animation: ring-pulse 1.6s infinite cubic-bezier(0.4, 0, 0.2, 1); }
+.mic-ring-delayed { animation: ring-pulse 1.6s infinite cubic-bezier(0.4, 0, 0.2, 1) 0.5s; }
+.speak-bar { animation: speak-wave 0.55s infinite ease-in-out; }
+.card-blink { transform-box: fill-box; transform-origin: center; animation: card-blink 4.5s infinite ease-in-out; }
+.card-blink-late { transform-box: fill-box; transform-origin: center; animation: card-blink 5.1s infinite ease-in-out 1.2s; }
+.card-mouth { transform-box: fill-box; transform-origin: center; animation: card-mouth 1.8s infinite ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .mic-ring, .mic-ring-delayed, .speak-bar, .card-blink, .card-blink-late, .card-mouth { animation: none; }
 }
 
 /* Registered so the robot eye's colours can transition smoothly between states. */
@@ -14,7 +91,7 @@
 
 html,
 body {
-  background: #030712;
+  background: #080e1d;
   color: #e2e8f0;
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;

@@ -28,6 +28,7 @@
 | Backend | Auth, sessions, validation, queue, routing events to the right tablet, persistence, the Claude adapter | Speech processing |
 | AI service | Audio preprocessing, STT, language detection, TTS | Accept connections from anything other than localhost |
 | Claude CLI | Generate the answer text | Run tools, read or write files, use MCP servers |
+| Web search (backend) | Search the web for current / specific facts; give Claude the results as untrusted data (docs/WEB_SEARCH.md) | Send keys to tablets; let the answering CLI use tools (only the separate search step may use WebSearch) |
 
 ## Key decisions
 

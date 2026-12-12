@@ -1,17 +1,59 @@
 #!/usr/bin/env node
-// Stand-in for the `claude` CLI in tests. Records how it was started into its working folder,
-// then behaves according to a MODE marker in the prompt it receives on stdin.
-import { writeFileSync } from "node:fs";
+// Stand-in for the `claude` CLI in tests. Records how it was started into its working folder (last-call.json,
+// and every call in calls.jsonl), then behaves according to a MODE marker in the prompt it receives on stdin.
+import { appendFileSync, writeFileSync } from "node:fs";
 let input = "";
 process.stdin.on("data", (c) => (input += c));
 process.stdin.on("end", () => {
-  writeFileSync("last-call.json", JSON.stringify({ args: process.argv.slice(2), env: process.env, cwd: process.cwd(), stdin: input }));
+  const args = process.argv.slice(2);
+  const call = { args, env: process.env, cwd: process.cwd(), stdin: input };
+  writeFileSync("last-call.json", JSON.stringify(call));
+  appendFileSync("calls.jsonl", JSON.stringify({ args, stdin: input }) + "\n");
+  const system = args[args.indexOf("--system-prompt") + 1] ?? "";
   const mode = /MODE:(\w+)/.exec(input)?.[1] ?? "ok";
   const out = (o) => process.stdout.write(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 1, ...o }));
+
+  // Web search provider mode (stream-json): one WebSearch tool result, then the JSON report.
+  if (args.includes("WebSearch")) {
+    const line = (o) => process.stdout.write(JSON.stringify(o) + "\n");
+    line({ type: "system", subtype: "init" });
+    line({
+      type: "user",
+      message: { content: [{ type: "tool_result", content: "Web search results ..." }] },
+      tool_use_result: {
+        query: "q",
+        results: [
+          { tool_use_id: "x", content: [{ title: "Eastern Province", url: "https://ep.gov.lk/" }, { title: "News", url: "https://www.newswire.lk/2026/07/08/chief-secretary/" }] },
+          "The search found that K. Kunanathan is Chief Secretary.\n\nREMINDER: You MUST include the sources",
+        ],
+      },
+    });
+    const report =
+      mode === "badjson"
+        ? "I could not format that."
+        : JSON.stringify({
+            results: [
+              { url: "https://www.newswire.lk/2026/07/08/chief-secretary/", title: "New Chief Secretary", snippet: "K. Kunanathan appointed Chief Secretary of the Eastern Province.", published: "2026-07-08" },
+              { url: "https://ep.gov.lk", title: "EP", snippet: "Chief Secretary: Mr. K. Kunanathan", published: "null" },
+              { url: "https://invented.example.com/fake", title: "Invented", snippet: "made up", published: "2026-01-01" },
+            ],
+          });
+    line({ type: "result", subtype: "success", is_error: false, result: report });
+    return;
+  }
+
   if (mode === "slow") return void setTimeout(() => out({ result: "late" }), 10_000);
   if (mode === "error") return void out({ subtype: "error_during_execution", is_error: true });
   if (mode === "garbage") return void process.stdout.write("not json");
   if (mode === "crash") { process.stderr.write("boom"); process.exit(3); }
   if (mode === "markdown") return void out({ result: "## Answer\n- **Colombo** is the *commercial* capital.\n- See [docs](http://x)." });
+  // Search-aware answers: ask for a search when allowed, answer from results when given.
+  if (input.includes("<search_results>")) {
+    if (mode === "searchagain" && system.includes("different short English query")) return void out({ result: "SEARCH: second query" });
+    const n = (input.match(/^\[\d+\]/gm) ?? []).length;
+    return void out({ result: `According to the results (${n} sources), the answer is verified.` });
+  }
+  if (system.includes("search failed")) return void out({ result: "I could not check the latest information right now." });
+  if ((mode === "needsearch" || mode === "searchagain") && system.includes("SEARCH: <short English web search query>")) return void out({ result: "SEARCH: chief secretary eastern province sri lanka" });
   out({ result: "Sri Jayawardenepura Kotte is the capital." });
 });

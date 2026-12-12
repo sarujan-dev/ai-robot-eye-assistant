@@ -7,7 +7,7 @@ import { sniffAudio, type AudioStore } from "./audioStore.js";
 import type { ConversationService } from "./conversationService.js";
 import type { UrlSigner } from "./crypto.js";
 import { PipelineError, type VoicePipeline } from "./pipeline.js";
-import { TERMINAL_STATUSES, type EventTarget, type LanguageChoice, type RequestStatus, type SessionContext } from "./types.js";
+import { TERMINAL_STATUSES, type EventTarget, type LanguageChoice, type RequestStatus, type SessionContext, type Voice } from "./types.js";
 import type { Logger } from "pino";
 
 export interface VoiceServiceOptions {
@@ -18,6 +18,8 @@ export interface VoiceServiceOptions {
 
 interface Job extends QueueJob {
   target: EventTarget;
+  /** Kept with the job only (no database column): the robot voice for this answer. */
+  voice?: Voice;
 }
 
 /**
@@ -45,7 +47,7 @@ export class VoiceService {
 
   async submit(
     ctx: SessionContext,
-    input: { audio: Buffer; idempotencyKey: string; language: LanguageChoice },
+    input: { audio: Buffer; idempotencyKey: string; language: LanguageChoice; voice?: Voice },
   ): Promise<{ requestId: string; status: string; position: number; duplicate: boolean }> {
     const existing = await this.findByKey(ctx.sessionId, input.idempotencyKey);
     if (existing) return { ...existing, duplicate: true };
@@ -88,7 +90,7 @@ export class VoiceService {
     this.notifier.send(target, { type: "voice:accepted" });
     let position: number;
     try {
-      position = this.queue.enqueue({ requestId, target });
+      position = this.queue.enqueue({ requestId, target, voice: input.voice });
     } catch (err) {
       if (err instanceof QueueFullError) {
         await this.markError(requestId, "busy", "The assistant is busy. Please try again shortly.");
@@ -159,6 +161,7 @@ export class VoiceService {
           audioPath: this.store.resolvePath(input.storagePath),
           audioMime: input.mimeType,
           languageHint: req.languageHint as LanguageChoice,
+          voice: job.voice,
         },
         {
           metrics: async (m) => {

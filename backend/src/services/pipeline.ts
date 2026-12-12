@@ -1,5 +1,5 @@
 import type { Gate } from "../queue/gate.js";
-import type { Language, LanguageChoice } from "./types.js";
+import type { Language, LanguageChoice, Voice } from "./types.js";
 
 /** A failure the tablet may see. `message` must be safe to display. */
 export class PipelineError extends Error {
@@ -20,6 +20,8 @@ export interface PipelineInput {
   audioPath: string;
   audioMime: string;
   languageHint: LanguageChoice;
+  /** Robot voice for the spoken answer (Boy Robot = male, Girl Robot = female); omitted = default voice. */
+  voice?: Voice;
 }
 
 export interface StageMetrics {
@@ -77,7 +79,7 @@ export interface AnswerProvider {
 
 export interface SpeechSynthesizer {
   /** Phase 6: TTS via the AI service. */
-  synthesize(input: { requestId: string; text: string; language: Language }, signal: AbortSignal): Promise<NonNullable<PipelineResult["responseAudio"]>>;
+  synthesize(input: { requestId: string; text: string; language: Language; voice?: Voice }, signal: AbortSignal): Promise<NonNullable<PipelineResult["responseAudio"]>>;
 }
 
 /** Stand-in for a stage that is not built yet: fails honestly, never fakes output. */
@@ -136,7 +138,7 @@ export class StagedPipeline implements VoicePipeline {
       const ttsStart = Date.now();
       try {
         const tts = this.tts;
-        audio = await gated(this.gates.tts, signal, () => tts.synthesize({ requestId: input.requestId, text: answer.text, language: answer.language }, signal));
+        audio = await gated(this.gates.tts, signal, () => tts.synthesize({ requestId: input.requestId, text: answer.text, language: answer.language, voice: input.voice }, signal));
       } catch (err) {
         if (signal.aborted) throw signal.reason;
         // The answer is still worth showing: deliver it as text rather than failing the whole request.
@@ -177,12 +179,12 @@ export class AiServiceRecognizer implements SpeechRecognizer {
 /** Voice output through the local Python AI service (Piper); the audio is stored for signed playback URLs. */
 export class AiServiceSynthesizer implements SpeechSynthesizer {
   constructor(
-    private readonly client: { synthesize: (text: string, language: Language, signal: AbortSignal) => Promise<{ wav: Buffer; durationMs: number | null }> },
+    private readonly client: { synthesize: (text: string, language: Language, signal: AbortSignal, voice?: Voice) => Promise<{ wav: Buffer; durationMs: number | null }> },
     private readonly store: { save: (data: Buffer, ext: string) => Promise<string> },
   ) {}
 
-  async synthesize(input: { requestId: string; text: string; language: Language }, signal: AbortSignal) {
-    const { wav, durationMs } = await this.client.synthesize(input.text, input.language, signal);
+  async synthesize(input: { requestId: string; text: string; language: Language; voice?: Voice }, signal: AbortSignal) {
+    const { wav, durationMs } = await this.client.synthesize(input.text, input.language, signal, input.voice);
     const storagePath = await this.store.save(wav, ".wav");
     return { storagePath, mimeType: "audio/wav", sizeBytes: wav.length, durationMs };
   }

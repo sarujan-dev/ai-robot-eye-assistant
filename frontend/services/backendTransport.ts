@@ -1,5 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 import type { Language, ServerEvent, TransportStatus } from "@/types/assistant";
+import type { RobotVoice } from "@/lib/robot";
 import {
   backendBase,
   clearPairing,
@@ -193,7 +194,7 @@ export function createBackendTransport(): AssistantTransport {
   void start();
 
   /** Greeting audio per language, downloaded once per page load and kept as a local blob. */
-  const greetings = new Map<Language, string>();
+  const greetings = new Map<string, string>();
 
   return {
     kind: "backend",
@@ -206,10 +207,11 @@ export function createBackendTransport(): AssistantTransport {
       listener(status);
       return () => statusListeners.delete(listener);
     },
-    async submit({ audio, mimeType, clientKey, language }: SubmitInput) {
+    async submit({ audio, mimeType, clientKey, language, voice }: SubmitInput) {
       const form = new FormData();
       const baseMime = mimeType.split(";")[0]!.trim();
       form.append("language", language);
+      if (voice) form.append("voice", voice);
       form.append("audio", audio, `recording.${EXT[baseMime] ?? "webm"}`);
       let res: Response;
       try {
@@ -227,14 +229,15 @@ export function createBackendTransport(): AssistantTransport {
       inflight.set(body.requestId, clientKey);
       return { requestId: body.requestId };
     },
-    async greeting(language: Language) {
-      const hit = greetings.get(language);
+    async greeting(language: Language, voice?: RobotVoice) {
+      const key = `${language}:${voice ?? ""}`;
+      const hit = greetings.get(key);
       if (hit) return hit;
       try {
-        const res = await authedFetch(`/api/greeting/${language}`);
+        const res = await authedFetch(`/api/greeting/${language}${voice ? `?voice=${voice}` : ""}`);
         if (!res.ok) return null;
         const url = URL.createObjectURL(await res.blob());
-        greetings.set(language, url);
+        greetings.set(key, url);
         return url;
       } catch {
         return null; // the robot still greets in text and listens
@@ -247,6 +250,15 @@ export function createBackendTransport(): AssistantTransport {
       savePairing(pairing);
       session = s;
       openSocket(s);
+    },
+    unpair() {
+      clearTimeout(retryTimer);
+      socket?.disconnect();
+      socket = null;
+      session = null;
+      clearSession();
+      clearPairing();
+      setStatus("unpaired");
     },
     dispose() {
       disposed = true;

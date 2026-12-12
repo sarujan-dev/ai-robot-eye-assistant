@@ -41,6 +41,16 @@ class Settings(BaseSettings):
     piper_voice_ta: str = "ta_IN-google-medium"  # CC BY-SA 4.0
     piper_voice_si: str = "si_LK-google-medium"  # CC BY-SA 4.0
 
+    # Robot voices: "model" or "model#speaker" per language and gender (Boy Robot = male, Girl Robot = female).
+    # Empty = no such voice installed: the language's default voice above is used instead (and /health says so).
+    # Speakers were chosen by measured pitch: Tamil "tag_*" speakers are male (111-176 Hz), "taf_*" female.
+    piper_voice_en_male: str = "en_US-joe-medium"
+    piper_voice_en_female: str = "en_US-ljspeech-medium"  # public domain (LJ Speech)
+    piper_voice_ta_male: str = "ta_IN-google-medium#37"  # tag_00929, ~121 Hz
+    piper_voice_ta_female: str = "ta_IN-google-medium#0"  # taf_04125 (the original default voice)
+    piper_voice_si_male: str = ""  # the Sinhala model has female speakers only
+    piper_voice_si_female: str = "si_LK-google-medium#0"
+
     def resolve(self, p: Path) -> Path:
         return p if p.is_absolute() else (SERVICE_DIR / p).resolve()
 
@@ -50,6 +60,20 @@ class Settings(BaseSettings):
         names = {"en": self.piper_voice_en, "ta": self.piper_voice_ta, "si": self.piper_voice_si}
         # Names come from configuration; refuse anything that could leave the voices folder.
         return {lang: folder / f"{Path(n).name}.onnx" for lang, n in names.items()}
+
+    @property
+    def piper_gender_voices(self) -> dict[tuple[str, str], tuple[Path, int | None]]:
+        """(language, "male"/"female") -> (model file, speaker id). Only voices that are configured."""
+        folder = self.resolve(self.models_dir) / "piper"
+        out: dict[tuple[str, str], tuple[Path, int | None]] = {}
+        for lang in ("en", "ta", "si"):
+            for gender in ("male", "female"):
+                spec = str(getattr(self, f"piper_voice_{lang}_{gender}")).strip()
+                if not spec:
+                    continue
+                name, _, speaker = spec.partition("#")
+                out[(lang, gender)] = (folder / f"{Path(name).name}.onnx", int(speaker) if speaker.isdigit() else None)
+        return out
 
     @property
     def whisper_model_dir(self) -> Path:

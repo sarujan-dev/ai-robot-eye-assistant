@@ -39,7 +39,7 @@ scripts/      make-certs.sh, check-prereqs.sh, dev.sh, test and demo scripts
 certs/        local CA + HTTPS certificate (git-ignored; made by make-certs.sh)
 start.sh      one-command start (production, HTTPS)
 tablet.sh     add / list / rotate / disable tablets
-docs/         DEPLOYMENT, ARCHITECTURE, PIPELINE, API, HARDWARE, TROUBLESHOOTING
+docs/         DEPLOYMENT, ARCHITECTURE, PIPELINE, API, HARDWARE, TROUBLESHOOTING, WEB_SEARCH
 ```
 
 ## Development
@@ -106,12 +106,14 @@ It uses Firefox's fake microphone, so recording and upload are real.
 | W8 | False-wake test | ✅ 0 in 5.5 min live + 13.6 min offline |
 | W9 | Four tablets, disconnect/reconnect | ✅ done (docs/FOUR_TABLET_TEST_PLAN.md) |
 | W10 | Documentation | ✅ done; ⚠️ real-voice and on-tablet measurements still to do on site |
+| UI | Stitch redesign: login, robot selection, Boy/Girl robots with male/female voices | ✅ done (`scripts/ui-e2e.mjs`) |
+| S | Web search for current / specific factual questions | ✅ done (docs/WEB_SEARCH.md) |
 
 ## Important notes
 
 - **Claude CLI use:** the owner must confirm that subscription-based multi-user use is permitted by
   Anthropic's current terms (see `docs/ARCHITECTURE.md`).
-- **Licences:** Piper engine GPL-3.0; English voice (joe) CC0; Tamil and Sinhala voices CC BY-SA 4.0.
+- **Licences:** Piper engine GPL-3.0; English voices joe (CC0) and LJ Speech (public domain); Tamil and Sinhala voices CC BY-SA 4.0.
   Model files are downloaded locally and never committed.
 - **Not yet reviewed by native speakers:** the Tamil and Sinhala interface text and voices.
 - **`certs/ca.key` must never leave the laptop.** Tablets get only `ca.crt`.

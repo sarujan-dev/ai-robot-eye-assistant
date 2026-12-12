@@ -24,6 +24,7 @@ WHISPER_REPOS = {
 # Piper voices (rhasspy/piper-voices). Only voices whose training data allows use beyond non-commercial.
 PIPER_VOICES = {
     "en_US-joe-medium": "en/en_US/joe/medium",  # CC0
+    "en_US-ljspeech-medium": "en/en_US/ljspeech/medium",  # public domain (LJ Speech), female: Girl Robot English
     "ta_IN-google-medium": "ta/ta_IN/google/medium",  # CC BY-SA 4.0 (OpenSLR 65)
     "si_LK-google-medium": "si/si_LK/google/medium",  # CC BY-SA 4.0 (OpenSLR 30)
 }

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { PipelineError } from "./pipeline.js";
-import type { Language, LanguageChoice } from "./types.js";
+import type { Language, LanguageChoice, Voice } from "./types.js";
 
 const TranscribeResponse = z.object({
   text: z.string(),
@@ -61,14 +61,14 @@ export class AiServiceClient {
     return parsed.data;
   }
 
-  /** Returns WAV audio of `text` spoken in `language`. */
-  async synthesize(text: string, language: Language, signal: AbortSignal): Promise<{ wav: Buffer; durationMs: number | null; synthMs: number | null }> {
+  /** Returns WAV audio of `text` spoken in `language`, in the robot's voice (male/female) when given. */
+  async synthesize(text: string, language: Language, signal: AbortSignal, voice?: Voice): Promise<{ wav: Buffer; durationMs: number | null; synthMs: number | null }> {
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/tts/synthesize`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, language }),
+        body: JSON.stringify(voice ? { text, language, voice } : { text, language }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]),
       });
     } catch {

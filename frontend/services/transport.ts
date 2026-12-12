@@ -1,4 +1,5 @@
 import type { Language, LanguageChoice, ServerEvent, TransportStatus } from "@/types/assistant";
+import type { RobotVoice } from "@/lib/robot";
 
 export class TransportError extends Error {
   constructor(
@@ -14,6 +15,8 @@ export interface SubmitInput {
   mimeType: string;
   clientKey: string;
   language: LanguageChoice;
+  /** The selected robot's voice (Boy Robot = male, Girl Robot = female). */
+  voice?: RobotVoice;
 }
 
 /** How the UI talks to the server. The UI never knows which implementation it has. */
@@ -23,9 +26,11 @@ export interface AssistantTransport {
   onStatus(listener: (status: TransportStatus) => void): () => void;
   submit(input: SubmitInput): Promise<{ requestId: string }>;
   /** The wake-word greeting audio for a language, as a playable URL; null if voice output is unavailable. */
-  greeting?(language: Language): Promise<string | null>;
+  greeting?(language: Language, voice?: RobotVoice): Promise<string | null>;
   /** Pairs this tablet with the server (backend transport only). */
   pair?(tabletId: string, secret: string): Promise<void>;
+  /** Forgets this device's pairing and session (Sign Out). It must be paired again with its ID and code. */
+  unpair?(): void;
   dispose(): void;
 }
 

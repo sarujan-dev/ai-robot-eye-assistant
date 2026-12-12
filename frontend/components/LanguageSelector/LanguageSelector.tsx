@@ -2,6 +2,7 @@
 
 import { languageNames } from "@/lib/i18n";
 import { LANGUAGES, type Language, type LanguageChoice } from "@/types/assistant";
+import { TranslateIcon } from "../Icons";
 
 interface Props {
   value: LanguageChoice;
@@ -19,7 +20,8 @@ export function LanguageSelector({ value, onChange, detected, autoLabel, detecte
   ];
   return (
     <div className="flex flex-col items-end gap-1">
-      <div role="radiogroup" aria-label="Language" className="flex rounded-full border border-cyan-400/25 bg-slate-950/60 p-1 backdrop-blur">
+      <div role="radiogroup" aria-label="Language" className="flex items-center rounded-full border border-outline-variant bg-surface-container p-1 text-on-surface-variant">
+        <TranslateIcon className="mx-2 size-4 shrink-0" />
         {options.map((o) => {
           const selected = value === o.id;
           return (
@@ -31,8 +33,8 @@ export function LanguageSelector({ value, onChange, detected, autoLabel, detecte
               lang={o.lang}
               disabled={disabled}
               onClick={() => onChange(o.id)}
-              className={`min-h-11 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:opacity-50 sm:px-4 sm:text-base ${
-                selected ? "bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(103,232,249,0.6)]" : "text-slate-300 hover:text-cyan-100"
+              className={`min-h-11 rounded-full px-3 font-body text-sm transition-colors duration-[180ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--r-text,#c3f5ff) disabled:opacity-50 sm:px-4 ${
+                selected ? "bg-(--r-accent,#0ea5e9)/20 text-on-surface shadow-[inset_0_0_0_1px_var(--r-accent,#0ea5e9)]" : "hover:text-on-surface"
               }`}
             >
               {o.label}
@@ -41,8 +43,8 @@ export function LanguageSelector({ value, onChange, detected, autoLabel, detecte
         })}
       </div>
       {value === "auto" && detected && (
-        <p className="pr-2 text-xs text-slate-400">
-          {detectedLabel}: <span lang={detected} className="text-cyan-200">{languageNames[detected]}</span>
+        <p className="pr-2 font-body text-xs text-on-surface-variant">
+          {detectedLabel}: <span lang={detected} className="text-(--r-text,#c3f5ff)">{languageNames[detected]}</span>
         </p>
       )}
     </div>

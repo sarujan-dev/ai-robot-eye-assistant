@@ -10,6 +10,7 @@ import { Gate } from "./queue/gate.js";
 import { AiServiceClient } from "./services/aiServiceClient.js";
 import { GreetingService } from "./services/greetingService.js";
 import { ClaudeCliAnswerer } from "./services/claudeCliAnswerer.js";
+import { ClaudeCliSearchProvider, TavilyProvider, WebSearchService } from "./services/webSearch.js";
 import { AiServiceRecognizer, AiServiceSynthesizer, NotReadyStage, StagedPipeline, type VoicePipeline } from "./services/pipeline.js";
 import { SessionService } from "./services/sessionService.js";
 import { TabletService } from "./services/tabletService.js";
@@ -55,6 +56,9 @@ export async function createContext(
       workdir: resolve(env.CLAUDE_WORKDIR),
       maxHistoryTurns: env.CLAUDE_MAX_HISTORY_TURNS,
       history: (sessionId, n) => conversations.history(sessionId, n),
+      search: createWebSearch(env),
+      // Sources behind each answer are kept in the server log, so answers can be audited.
+      onSearch: (audit) => log.info({ search: audit }, audit.error ? "web search failed" : "web search"),
     });
     await cli.init();
     answerer = cli;
@@ -93,7 +97,21 @@ export async function createContext(
     cleanup: new CleanupService(db, store, log),
     signer,
     notifier,
-    greetings: new GreetingService(env.TTS_ENABLED === "on" ? (text, lang, signal) => aiService.synthesize(text, lang, signal) : null, log),
+    greetings: new GreetingService(env.TTS_ENABLED === "on" ? (text, lang, signal, voice) => aiService.synthesize(text, lang, signal, voice) : null, log),
     startedAt: new Date(),
   };
+}
+
+function createWebSearch(env: Env): WebSearchService | undefined {
+  if (env.WEB_SEARCH_PROVIDER === "off") return undefined;
+  const provider =
+    env.WEB_SEARCH_PROVIDER === "tavily"
+      ? new TavilyProvider(env.WEB_SEARCH_API_KEY!)
+      : new ClaudeCliSearchProvider({ cliPath: env.CLAUDE_CLI_PATH, model: env.WEB_SEARCH_CLAUDE_MODEL, workdir: resolve(env.CLAUDE_WORKDIR) });
+  return new WebSearchService({
+    provider,
+    timeoutMs: env.WEB_SEARCH_TIMEOUT_MS ?? (env.WEB_SEARCH_PROVIDER === "tavily" ? 10_000 : 45_000),
+    maxResults: env.WEB_SEARCH_MAX_RESULTS,
+    cacheTtlSeconds: env.WEB_SEARCH_CACHE_TTL,
+  });
 }

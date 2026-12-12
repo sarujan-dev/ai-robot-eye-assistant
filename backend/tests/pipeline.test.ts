@@ -14,7 +14,7 @@ import { connectSocket, pairedTablet, startTestServer, submit, waitFor } from ".
 
 let mode: "ok" | "no_speech" | "down" | "garbage" = "ok";
 let ttsMode: "ok" | "down" = "ok";
-let lastTts: { text?: string; language?: string } = {};
+let lastTts: { text?: string; language?: string; voice?: string } = {};
 /** A minimal valid WAV: 44-byte header + 0.1 s of silence at 8 kHz. */
 function wav(): Buffer {
   const data = Buffer.alloc(1600);
@@ -202,6 +202,23 @@ describe("voice output", () => {
       const row = await s.ctx.db.voiceRequest.findFirstOrThrow({ where: { sessionId: t.sessionId }, include: { audioFiles: true } });
       expect(row.ttsMs).not.toBeNull();
       expect(row.audioFiles.find((f) => f.kind === "response")).toMatchObject({ mimeType: "audio/wav", durationMs: 100 });
+      socket.close();
+    } finally {
+      await s.stop();
+    }
+  });
+
+  it("answers in the robot's voice: Girl Robot asks for the female voice; a bad voice is refused", async () => {
+    mode = "ok";
+    ttsMode = "ok";
+    const s = await server();
+    try {
+      const t = await pairedTablet(s, "tts-voice");
+      const { socket, events } = await connectSocket(s, t.token);
+      expect((await submit(s, t.token, { voice: "robot" })).status).toBe(400);
+      expect((await submit(s, t.token, { voice: "female" })).status).toBe(202);
+      await waitFor(() => events.find((e) => e.name === "voice:completed"));
+      expect(lastTts).toEqual({ text: "நல்லது, நன்றி!", language: "ta", voice: "female" });
       socket.close();
     } finally {
       await s.stop();

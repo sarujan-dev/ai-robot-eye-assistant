@@ -25,9 +25,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Robot device: no accidental pinch-zoom breaking the layout.
-  maximumScale: 1,
-  userScalable: false,
+  // Pinch-zoom stays allowed (readability and accessibility); buttons still ignore double-tap zoom.
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

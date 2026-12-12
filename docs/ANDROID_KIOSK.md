@@ -25,7 +25,7 @@ the app does.
   left (Back gesture), the next tap returns to it. As an installed app this is not needed and not done.
 - **Screen stays on** while the app is visible (Screen Wake Lock), and the lock is taken again when the tablet
   wakes up. Charging tablets therefore do not go dark between visitors.
-- **Touch device polish:** no pull-to-refresh, no pinch-zoom, no text-selection handles or long-press menus on the
+- **Touch device polish:** pinch-zoom works (two fingers); no pull-to-refresh, no double-tap zoom on buttons, no text-selection handles or long-press menus on the
   interface (the login form fields still work).
 - Unchanged: login, robot selection, microphone permission prompts, audio playback, the voice pipeline. Each
   tablet keeps its own login, chosen robot and orientation in its own browser storage. Reconnecting after Wi-Fi

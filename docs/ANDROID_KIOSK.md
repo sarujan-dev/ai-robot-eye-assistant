@@ -10,7 +10,7 @@ be combined (level 1 + 2 is the recommended setup for the four robots).
 | **3. Lock Task Mode** (dedicated device) | Leaving the app at all; notifications, status bar, power-menu items as configured | — (only the administrator can exit) | A device-owner management app, factory-reset tablet |
 
 **A web page cannot control Android.** The robot app can only ask the browser for fullscreen after a tap, keep
-the screen on while it is visible, and rotate the screen where the browser allows it. Hiding Android's own
+the screen on while it is visible, and lay itself out for the way the tablet is held. Hiding Android's own
 controls for good, blocking Home/Back, or starting at boot are Android features (levels 2 and 3), not something
 the app does.
 
@@ -25,7 +25,7 @@ the app does.
   left (Back gesture), the next tap returns to it. As an installed app this is not needed and not done.
 - **Screen stays on** while the app is visible (Screen Wake Lock), and the lock is taken again when the tablet
   wakes up. Charging tablets therefore do not go dark between visitors.
-- **Touch device polish:** no pull-to-refresh, no pinch-zoom, no text-selection handles or long-press menus on the
+- **Touch device polish:** pinch-zoom works (two fingers); no pull-to-refresh, no double-tap zoom on buttons, no text-selection handles or long-press menus on the
   interface (the login form fields still work).
 - Unchanged: login, robot selection, microphone permission prompts, audio playback, the voice pipeline. Each
   tablet keeps its own login, chosen robot and orientation in its own browser storage. Reconnecting after Wi-Fi
@@ -64,8 +64,8 @@ On **each** tablet (same Wi-Fi as the laptop):
    storage for the site, so the tablet stays logged in.) Choose Boy Robot or Girl Robot; allow the microphone
    when asked on the first question.
 5. **Tablet settings** (names vary by maker):
-   - Display → Screen timeout: anything (the app keeps the screen on while open); Auto-rotate as preferred
-     (the rotate button needs auto-rotate allowed to turn the screen itself).
+   - Display → Screen timeout: anything (the app keeps the screen on while open); **Auto-rotate on** if the robot
+     should turn with the tablet (the robot follows the way the tablet is held), off to keep one position.
    - Battery → Chrome → **Unrestricted / not optimised**, so Android does not pause the app.
    - Sound: media volume up; Do Not Disturb on, so notifications do not interrupt.
    - Keep the tablet on its charger.
@@ -122,7 +122,7 @@ tool, so it is worth it only if visitors must not be able to leave the robot at 
 
 `node scripts/kiosk-check.mjs` (headless Chromium 159, touch emulation): manifest without errors; Chromium reports
 the app **installable**; first touch tap → fullscreen while still selecting the robot; after leaving fullscreen
-the next tap returns to it; rotation and recording work in fullscreen; screen wake lock held and taken again after
+the next tap returns to it; the robot follows the tablet turning between portrait and landscape; recording works in fullscreen; screen wake lock held and taken again after
 a simulated sleep/wake; reopening keeps the same login and robot; as an installed app no fullscreen request is
 made. `scripts/ui-e2e.mjs` (Firefox): login, robot selection, Boy/Girl questions with male/female voices and the
 error state unchanged.

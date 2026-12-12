@@ -16,6 +16,8 @@ export interface Recording {
   mimeType: string;
   durationMs: number;
   heardSpeech: boolean;
+  /** Why recording ended (set when it stops); sent with the question for diagnostics only. */
+  stopReason?: AutoStopReason | "manual";
 }
 
 export type AutoStopReason = "silence" | "no_speech" | "max_duration";

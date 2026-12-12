@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { lockOrientation, type Orientation } from "@/lib/orientation";
+import { releaseOrientationLock, type Orientation } from "@/lib/orientation";
 
 const KEY = "robot-eye.orientation";
 const listeners = new Set<() => void>();
+
+const isTouch = () => navigator.maxTouchPoints > 0;
 
 function readSaved(): Orientation | null {
   try {
@@ -27,23 +29,39 @@ function subscribe(cb: () => void) {
   };
 }
 
-/** The saved choice, or (before the first tap) the way the device is currently held. */
+/** Tablets: always the way the device is held. Laptops: the saved choice, else the window's shape. */
 function read(): Orientation {
-  return readSaved() ?? (portraitQuery().matches ? "portrait" : "landscape");
+  const held: Orientation = portraitQuery().matches ? "portrait" : "landscape";
+  return isTouch() ? held : (readSaved() ?? held);
 }
 
 /**
- * Robot page orientation, remembered on this tablet (each tablet keeps its own). Toggling switches the layout
- * at once and also tries to rotate the physical screen; when the device cannot be rotated, the layout alone
- * takes the chosen shape. Nothing is reloaded, so recording and playback continue.
+ * Robot page orientation. On tablets the robot follows the way the tablet is held (Android's own auto-rotate);
+ * nothing is locked, so it is always upright. On laptops, which cannot turn, a button switches the layout between
+ * landscape and portrait (remembered per device). Nothing is reloaded, so recording and playback continue.
+ * Returns [orientation, toggle, toggleAvailable].
  */
 export function useOrientation() {
-  const orientation = useSyncExternalStore(subscribe, read, () => "landscape" as Orientation);
+  const orientation = useSyncExternalStore(
+    subscribe,
+    read,
+    () => "landscape" as Orientation,
+  );
+  const toggleAvailable = useSyncExternalStore(
+    subscribe,
+    () => !isTouch(),
+    () => false,
+  );
 
-  // Reopened robot page: re-apply a saved choice (works where locking needs no tap, e.g. an installed app).
+  // Tablets: undo any screen lock and saved choice from the earlier rotate button, so the screen follows the tablet.
   useEffect(() => {
-    const saved = readSaved();
-    if (saved) void lockOrientation(saved, false);
+    if (!isTouch()) return;
+    releaseOrientationLock();
+    try {
+      window.localStorage.removeItem(KEY);
+    } catch {
+      /* storage unavailable */
+    }
   }, []);
 
   const toggle = useCallback(() => {
@@ -54,8 +72,7 @@ export function useOrientation() {
       /* storage unavailable: the choice lasts until reload */
     }
     listeners.forEach((l) => l());
-    void lockOrientation(next, true);
   }, []);
 
-  return [orientation, toggle] as const;
+  return [orientation, toggle, toggleAvailable] as const;
 }

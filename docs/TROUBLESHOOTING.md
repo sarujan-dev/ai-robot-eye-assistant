@@ -68,15 +68,18 @@ service's components (`stt`, and `tts` per language) and active sessions.
 
 ## Screen rotation (robot pages)
 
-The rotate button (top right on the Boy and Girl robot pages) switches between landscape and portrait; each tablet
-remembers its own choice (browser storage, key `robot-eye.orientation`). Switching never reloads the page and does
-not stop recording or the robot's voice.
+**Tablets:** the robot follows the way the tablet is held: turn it and the robot turns upright, using Android's
+own **auto-rotate**. There is no rotate button on touch devices and nothing is locked. (An earlier version locked
+the screen with a button; opening the robot page now releases that lock.)
+
+**Laptops** (cannot turn): the rotate button (top right on the Boy and Girl robot pages) lays the page out in
+portrait or landscape; each laptop remembers its choice (browser storage, key `robot-eye.orientation`).
+Switching never reloads the page and does not stop recording or the robot's voice.
 
 | What you see | Why / what to do |
 |---|---|
-| The tablet really turns, and the browser goes fullscreen | Android Chrome lets a page rotate the screen only in fullscreen, so the button enters fullscreen first. Swipe or press Back to leave fullscreen; the layout stays as chosen. |
-| The screen does not turn, but the robot layout changes shape (with dark space at the sides or top) | The browser cannot rotate the screen (laptops, iPad/iPhone, some browsers) or auto-rotate/rotation lock settings prevent it. The layout follows the choice anyway. Turn the tablet by hand, or allow auto-rotate. |
-| After reopening, the layout is right but the screen did not turn | Rotating the screen needs a tap; tap the rotate button again. |
+| The tablet is turned but the robot stays sideways | Auto-rotate is off: swipe down the quick settings and turn on **Auto-rotate** (or Settings → Display → Auto-rotate screen). |
+| The robot should stay in one position | Hold the tablet that way and turn **Auto-rotate** off in quick settings. |
 
-Tested in Firefox at 1280×800, 1024×600, 600×1024 and 800×1280 (layout fallback, with and without the
-Screen Orientation API). Physical rotation on the Android tablets still needs checking on the devices.
+Tested in headless Chromium with touch emulation (portrait ↔ landscape follows the device) and in Firefox for the
+laptop button (1280×800, 1024×600, 600×1024, 800×1280). Turning the real Android tablets still needs checking.

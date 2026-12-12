@@ -108,7 +108,7 @@ It uses Firefox's fake microphone, so recording and upload are real.
 | W10 | Documentation | ✅ done; ⚠️ real-voice and on-tablet measurements still to do on site |
 | UI | Stitch redesign: login, robot selection, Boy/Girl robots with male/female voices | ✅ done (`scripts/ui-e2e.mjs`) |
 | S | Web search for current / specific factual questions | ✅ done (docs/WEB_SEARCH.md) |
-| R | Rotate-screen button on the robot pages (portrait / landscape, remembered per tablet) | ✅ done (docs/TROUBLESHOOTING.md) |
+| R | Orientation: tablets follow the way they are held (auto-rotate); laptops get a portrait / landscape button | ✅ done (docs/TROUBLESHOOTING.md) |
 | K | Android robot-device (kiosk) mode: installable fullscreen app, screen kept on, pinning / Lock Task guide | ✅ done (docs/ANDROID_KIOSK.md); ⚠️ install and pinning still to check on the tablets |
 
 ## Important notes

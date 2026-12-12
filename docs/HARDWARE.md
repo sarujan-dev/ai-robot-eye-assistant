@@ -66,7 +66,7 @@ language and script.
 ### End to end in the browser (Phase 5, text-only answers)
 
 From upload to answer on screen: English 7.3 s (STT 4.3 s + answer 2.7 s), Tamil 9.1 s (STT 4.9 s + answer
-4.0 s). Recording time (speech plus 1.8 s of silence) comes before this.
+4.0 s). Recording time (speech plus 2 s of silence) comes before this.
 
 ### Voice output: Piper (Phase 6)
 

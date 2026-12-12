@@ -31,7 +31,7 @@ node scripts/wake-e2e.mjs disconnect <clipsDir> out.json   # needs a controller 
 | Metric | Median | Range |
 |---|---|---|
 | Wake latency (end of "Hey Robot" → detection) | 0.56 s | 0.34–0.73 s |
-| Speech-end latency (end of question → recording stops) | 1.31 s | 0.95–1.38 s (silence window 1.8 s minus detector smoothing) |
+| Speech-end latency (end of question → recording stops) | 1.31 s | 0.95–1.38 s (measured with the earlier 1.8 s silence window; now 2.0 s, measured 2.02–2.04 s in the browser test) |
 | Speech recognition (Whisper) | 7.0 s | 5.6–8.4 s |
 | Claude answer | 3.3 s | 2.7–5.5 s |
 | Voice generation (Piper) | 2.6 s | 1.1–7.2 s |

@@ -15,7 +15,7 @@ What happens on one tablet, end to end. All of it is per tablet: four tablets ru
    English). Greeting audio is made by Piper on the laptop once per language and cached. If voice output is down,
    the greeting is shown as text and the robot listens anyway. If the server is offline, the robot says so at once.
 4. **Question.** Recording starts when the greeting ends (or as soon as the user talks over the greeting). The
-   adaptive silence detector ends it 1.8 s after the user stops speaking (pauses shorter than that are kept),
+   adaptive silence detector ends it 2 s after the user stops speaking (pauses shorter than that are kept),
    ignores sounds shorter than 0.3 s, gives up after 8 s with no speech ("I didn't hear a question"), and stops at
    30 s at most. The microphone indicator turns red: "Recording your question".
 5. **Answer.** The recording is uploaded (the only audio that leaves the tablet), then the existing pipeline runs

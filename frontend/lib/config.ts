@@ -13,8 +13,10 @@ export const clientConfig = {
   /** Lowest and highest RMS level (0–1) that may count as speech. */
   silenceMinThreshold: num(process.env.NEXT_PUBLIC_SILENCE_MIN_THRESHOLD, 0.003),
   silenceMaxThreshold: num(process.env.NEXT_PUBLIC_SILENCE_MAX_THRESHOLD, 0.03),
-  /** Stop recording after this much silence that follows speech. */
-  silenceMs: num(process.env.NEXT_PUBLIC_SILENCE_MS, 1800),
+  /** Stop recording automatically after this much silence that follows speech (ms). */
+  silenceMs: num(process.env.NEXT_PUBLIC_SILENCE_DURATION_MS ?? process.env.NEXT_PUBLIC_SILENCE_MS, 2000),
+  /** A sound must last this long to count as the user speaking again (clicks and taps are shorter). */
+  resumeSpeechMs: num(process.env.NEXT_PUBLIC_RESUME_SPEECH_MS, 80),
   /** Speech needed before silence detection may stop the recording. */
   minSpeechMs: num(process.env.NEXT_PUBLIC_MIN_SPEECH_MS, 300),
   /** Give up if no speech is heard at all for this long. */

@@ -8,6 +8,9 @@ loadDotenv({ path: [".env", "../.env"], quiet: true });
  * All backend configuration comes from environment variables and is validated at startup.
  * Nothing here is ever sent to tablets.
  */
+/** An empty `KEY=` line in .env means "not set". */
+const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   HOST: z.string().default("0.0.0.0"),
@@ -60,6 +63,17 @@ const EnvSchema = z.object({
   /** Empty, isolated working directory the CLI runs in (no project files). */
   CLAUDE_WORKDIR: z.string().default("../.claude-sandbox"),
 
+  // Web search for current / specific factual questions (backend only; never sent to tablets).
+  /** "claude": the Claude Code CLI's own WebSearch tool (no key, uses the CLI login). "tavily": Tavily API (needs WEB_SEARCH_API_KEY). "off": no search. */
+  WEB_SEARCH_PROVIDER: z.enum(["claude", "tavily", "off"]).default("claude"),
+  WEB_SEARCH_API_KEY: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
+  /** Default: 45000 for "claude" (it searches and reads), 10000 for "tavily". */
+  WEB_SEARCH_TIMEOUT_MS: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  WEB_SEARCH_MAX_RESULTS: z.coerce.number().int().min(1).max(10).default(5),
+  /** Seconds a search result may be reused for stable facts (0 = never). Officials: at most 10 min; news/weather: at most 2 min. */
+  WEB_SEARCH_CACHE_TTL: z.coerce.number().int().nonnegative().default(3600),
+  /** Model for the "claude" search provider (searching and extracting; the answer itself uses CLAUDE_MODEL). */
+  WEB_SEARCH_CLAUDE_MODEL: z.string().regex(/^[a-z0-9.\-\[\]]+$/i).default("haiku"),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(10),
 });
@@ -72,6 +86,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     // Report which keys are invalid, never their values.
     const keys = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
     throw new Error(`Invalid configuration for: ${keys}`);
+  }
+  if (parsed.data.WEB_SEARCH_PROVIDER === "tavily" && !parsed.data.WEB_SEARCH_API_KEY) {
+    throw new Error("Invalid configuration for: WEB_SEARCH_API_KEY (required when WEB_SEARCH_PROVIDER=tavily)");
   }
   if (Boolean(parsed.data.TLS_CERT_FILE) !== Boolean(parsed.data.TLS_KEY_FILE)) {
     throw new Error("Invalid configuration for: TLS_CERT_FILE, TLS_KEY_FILE (set both or neither)");

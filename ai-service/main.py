@@ -7,7 +7,10 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from typing import Literal
+
 import uvicorn
+
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -39,13 +42,15 @@ def build_stt(s: Settings) -> FasterWhisperSTT:
 class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
     language: str
+    #: Boy Robot = "male", Girl Robot = "female"; omitted = the language's default voice.
+    voice: Literal["male", "female"] | None = None
 
 
 def create_app(settings: Settings | None = None, *, load_models: bool = True) -> FastAPI:
     s = settings or get_settings()
     stt = build_stt(s)
     processor = AudioProcessor(s.resolve(s.work_dir), s.max_audio_seconds)
-    tts = PiperTTS(s.piper_voices)
+    tts = PiperTTS(s.piper_voices, s.piper_gender_voices)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -76,7 +81,7 @@ def create_app(settings: Settings | None = None, *, load_models: bool = True) ->
                     "error": stt.load_error,
                 },
                 "tts": {
-                    lang: {"ready": tts.is_ready(lang), "voice": tts.paths[lang].stem, "error": tts.errors.get(lang)}
+                    lang: {"ready": tts.is_ready(lang), "voice": tts.paths[lang].stem, "robotVoices": tts.voice_info(lang), "error": tts.errors.get(lang)}
                     for lang in SUPPORTED_LANGUAGES
                 },
             },
@@ -121,7 +126,7 @@ def create_app(settings: Settings | None = None, *, load_models: bool = True) ->
         if body.language not in SUPPORTED_LANGUAGES:
             return error(400, "invalid_language", "Unsupported language.")
         try:
-            speech = tts.synthesize(body.text, body.language)
+            speech = tts.synthesize(body.text, body.language, body.voice)
         except TTSError as exc:
             status = 503 if exc.code == "tts_unavailable" else 422 if exc.code in ("empty_text", "text_too_long") else 500
             return error(status, exc.code, exc.message)

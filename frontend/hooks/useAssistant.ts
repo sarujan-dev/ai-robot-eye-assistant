@@ -8,6 +8,7 @@ import { MicError, MicSession } from "@/lib/micSession";
 import { allowScreenOff, keepScreenOn } from "@/lib/wakeLock";
 import { WakeWordEngine, WakeWordError } from "@/lib/wakeWord";
 import { createTransport, TransportError, type AssistantTransport } from "@/services/transport";
+import type { RobotVoice } from "@/lib/robot";
 import type { Language, TransportStatus } from "@/types/assistant";
 import { PlaybackError, useAudioPlayer } from "./useAudioPlayer";
 import { useLanguagePreference } from "./useLanguagePreference";
@@ -66,7 +67,7 @@ function chime() {
  * listening (question recorded, silence ends it) → upload → transcribing → thinking → generating_audio →
  * speaking → waiting_wake again. If the wake word cannot run on this device, it falls back to tap-to-ask.
  */
-export function useAssistant() {
+export function useAssistant(options: { voice?: RobotVoice } = {}) {
   // Wake word off: start in the speak-button mode, exactly as before hands-free.
   const [model, dispatch] = useReducer(assistantReducer, clientConfig.wakeWordEnabled ? initialModel : { ...initialModel, eye: "idle" as const });
   const [status, setStatus] = useState<TransportStatus>("connecting");
@@ -79,6 +80,8 @@ export function useAssistant() {
   const modelRef = useRef(model);
   const statusRef = useRef(status);
   const languageRef = useRef(language);
+  /** The selected robot's voice, sent with each question so the answer is spoken in that voice. */
+  const voiceRef = useRef(options.voice);
   const lastRecording = useRef<Recording | null>(null);
   const stopping = useRef(false);
   const mic = useRef<MicSession | null>(null);
@@ -106,6 +109,9 @@ export function useAssistant() {
   useEffect(() => {
     languageRef.current = language;
   }, [language]);
+  useEffect(() => {
+    voiceRef.current = options.voice;
+  }, [options.voice]);
 
   const player = useAudioPlayer({ levelRef });
 
@@ -157,7 +163,7 @@ export function useAssistant() {
     dispatch({ type: "upload_started", clientKey });
     try {
       if (!t) throw new TransportError("server_unavailable");
-      const { requestId } = await t.submit({ audio: rec.blob, mimeType: rec.mimeType, clientKey, language: languageRef.current });
+      const { requestId } = await t.submit({ audio: rec.blob, mimeType: rec.mimeType, clientKey, language: languageRef.current, voice: voiceRef.current });
       dispatch({ type: "upload_succeeded", clientKey, requestId });
     } catch (err) {
       const code = err instanceof TransportError ? err.code : "upload_failed";
@@ -252,7 +258,7 @@ export function useAssistant() {
       }
       chime();
       const lang: Language = languageRef.current !== "auto" ? languageRef.current : (modelRef.current.detectedLanguage ?? "en");
-      const url = (await transportRef.current?.greeting?.(lang)) ?? null;
+      const url = (await transportRef.current?.greeting?.(lang, voiceRef.current)) ?? null;
       if (suspended.current || turn !== wakeTurn.current) return;
       if (!url) {
         diag("greeting_unavailable");
@@ -499,6 +505,14 @@ export function useAssistant() {
     void handleWake(performance.timeOrigin + performance.now());
   }, [handleWake]);
 
+  /** Sign Out: stops anything in progress and forgets this device's pairing. */
+  const signOut = useCallback(() => {
+    player.stop();
+    recorder.cancel();
+    transportRef.current?.unpair?.();
+    dispatch({ type: "dismiss" });
+  }, [player, recorder]);
+
   const pair = useCallback(async (tabletId: string, secret: string) => {
     const t = transportRef.current;
     if (!t?.pair) throw new TransportError("server_unavailable");
@@ -542,7 +556,7 @@ export function useAssistant() {
     language,
     setLanguage,
     levelRef,
-    actions: { enable, askNow, toggleMic, startListening, stopListening, replay, interrupt, retry, dismiss, pair },
+    actions: { enable, askNow, signOut, toggleMic, startListening, stopListening, replay, interrupt, retry, dismiss, pair },
     devDispatch,
   };
 }

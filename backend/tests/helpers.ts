@@ -77,12 +77,13 @@ export async function pairedTablet(s: TestServer, label: string) {
   return { label, secret, token: body.token, sessionId: body.sessionId };
 }
 
-export function submit(s: TestServer, token: string | null, opts: { key?: string | null; audio?: Buffer; language?: string } = {}) {
+export function submit(s: TestServer, token: string | null, opts: { key?: string | null; audio?: Buffer; language?: string; voice?: string } = {}) {
   const form = new FormData();
   if (opts.audio !== undefined || !("audio" in opts)) {
     form.append("audio", new Blob([new Uint8Array(opts.audio ?? FAKE_WEBM)], { type: "audio/webm" }), "rec.webm");
   }
   if (opts.language) form.append("language", opts.language);
+  if (opts.voice) form.append("voice", opts.voice);
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.key !== null) headers["Idempotency-Key"] = opts.key ?? `key-${Math.random().toString(36).slice(2, 12)}`;

@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import type { Language } from "./types.js";
+import type { Language, Voice } from "./types.js";
 
 /** What the robot says after "Hey Robot", in the tablet's selected language (texts chosen by the owner). */
 export const GREETINGS: Record<Language, string> = {
@@ -8,15 +8,15 @@ export const GREETINGS: Record<Language, string> = {
   si: "ආයුබෝවන්! මම ඔබට උදව් කරන්නේ කෙසේද?",
 };
 
-type Synthesize = (text: string, language: Language, signal: AbortSignal) => Promise<{ wav: Buffer }>;
+type Synthesize = (text: string, language: Language, signal: AbortSignal, voice?: Voice) => Promise<{ wav: Buffer }>;
 
 /**
  * Greeting audio, made by the real voice engine once per language and kept in memory, so the robot can answer
  * "Hey Robot" without waiting for synthesis. A failed attempt is not cached: the next request tries again.
  */
 export class GreetingService {
-  private readonly cache = new Map<Language, Buffer>();
-  private readonly pending = new Map<Language, Promise<Buffer>>();
+  private readonly cache = new Map<string, Buffer>();
+  private readonly pending = new Map<string, Promise<Buffer>>();
 
   constructor(
     private readonly synthesize: Synthesize | null,
@@ -27,18 +27,19 @@ export class GreetingService {
     return this.synthesize !== null;
   }
 
-  async get(language: Language): Promise<Buffer> {
-    const hit = this.cache.get(language);
+  async get(language: Language, voice?: Voice): Promise<Buffer> {
+    const key = `${language}:${voice ?? "default"}`;
+    const hit = this.cache.get(key);
     if (hit) return hit;
     if (!this.synthesize) throw new Error("tts disabled");
-    let p = this.pending.get(language);
+    let p = this.pending.get(key);
     if (!p) {
-      p = this.synthesize(GREETINGS[language], language, AbortSignal.timeout(30_000)).then(({ wav }) => {
-        this.cache.set(language, wav);
+      p = this.synthesize(GREETINGS[language], language, AbortSignal.timeout(30_000), voice).then(({ wav }) => {
+        this.cache.set(key, wav);
         return wav;
       });
-      this.pending.set(language, p);
-      void p.catch(() => {}).finally(() => this.pending.delete(language));
+      this.pending.set(key, p);
+      void p.catch(() => {}).finally(() => this.pending.delete(key));
     }
     return p;
   }

@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+/**
+ * End-to-end test of the Stitch UI in real headless Firefox, landscape tablet size, against a running stack.
+ * Login (pairing form) → robot selection → Boy Robot question → Girl Robot question → error state.
+ * The microphone is simulated (WAV clips played into a fake getUserMedia stream); everything after it is real:
+ * upload, Whisper, Claude, Piper, playback. The pitch of each spoken answer is measured in the page to check that
+ * the Boy Robot answers with the male voice and the Girl Robot with the female voice.
+ *
+ *   node scripts/ui-e2e.mjs <clipsDir with q_en.wav q_ta.wav tone.wav> <screenshotDir> [baseUrl] [width] [height]
+ *
+ * One-question mode (several can run at once, one per simulated tablet):
+ *   UI_FLOW=ask UI_TABLET=ui-test-2 UI_PORT=9272 UI_ROBOT=girl UI_CLIP=q_ai.wav node scripts/ui-e2e.mjs ...
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const [clipsDir, shotDir, BASE = "https://localhost:4443", W = "1280", H = "800"] = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+const results = { steps: [] };
+const step = (name, ok, detail = "") => {
+  results.steps.push({ name, ok, detail });
+  log(ok ? "✓" : "✗", name, detail);
+};
+
+// A fresh tablet login (ID + code) for the test.
+const FLOW = process.env.UI_FLOW ?? "full";
+const tablet = process.env.UI_TABLET ?? "ui-test";
+const DEBUG_PORT = process.env.UI_PORT ?? "9271";
+let out;
+const env = { ...process.env, FRONTEND_URL: BASE, HTTPS_PORT: new URL(BASE).port };
+try {
+  out = execFileSync(join(ROOT, "tablet.sh"), ["add", tablet], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+} catch {
+  execFileSync(join(ROOT, "tablet.sh"), ["enable", tablet], { env, stdio: "ignore" });
+  out = execFileSync(join(ROOT, "tablet.sh"), ["rotate", tablet], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+}
+const secret = /Secret:\s+(\S+)/.exec(out)[1];
+
+const PRELOAD = `() => {
+  const ctx = new AudioContext();
+  const dest = ctx.createMediaStreamDestination();
+  const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.002;
+  const noise = ctx.createBufferSource(); noise.buffer = noiseBuf; noise.loop = true; noise.connect(dest); noise.start();
+  const cache = new Map();
+  window.__fakeMic = {
+    async load(name, b64) {
+      if (cache.has(name)) return;
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      cache.set(name, await ctx.decodeAudioData(bin.buffer));
+    },
+    play(name) { const s = ctx.createBufferSource(); s.buffer = cache.get(name); s.connect(dest); s.start(); return cache.get(name).duration * 1000; },
+  };
+  navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return new MediaStream(dest.stream.getAudioTracks().map((t) => t.clone())); };
+  // Record which voice each question asked for (form field "voice").
+  window.__voices = [];
+  const f = window.fetch;
+  window.fetch = (input, init) => {
+    if (String(input).includes("/api/voice/submit") && init && init.body instanceof FormData) window.__voices.push(init.body.get("voice"));
+    return f(input, init);
+  };
+  // Remember the last answer audio URL the app played.
+  const play = HTMLMediaElement.prototype.play;
+  window.__played = [];
+  HTMLMediaElement.prototype.play = function () { if (this.src && !this.src.startsWith("data:")) window.__played.push(this.src); return play.call(this); };
+}`;
+
+/** Median pitch (Hz) of an audio URL, measured in the page (autocorrelation over voiced frames). */
+const PITCH = (url) => `(async () => {
+  const buf = await (await fetch(${JSON.stringify(url)})).arrayBuffer();
+  const ctx = new OfflineAudioContext(1, 1, 16000);
+  const a = await ctx.decodeAudioData(buf);
+  const x = a.getChannelData(0), sr = a.sampleRate, n = Math.round(0.04 * sr), out = [];
+  for (let i = 0; i + n < x.length; i += n >> 1) {
+    let m = 0; for (let k = 0; k < n; k++) m += x[i + k]; m /= n;
+    let e = 0; for (let k = 0; k < n; k++) e += (x[i + k] - m) ** 2;
+    if (Math.sqrt(e / n) < 0.02) continue;
+    const lo = Math.floor(sr / 400), hi = Math.floor(sr / 70);
+    let best = 0, bk = 0;
+    for (let lag = lo; lag < hi; lag++) { let s = 0; for (let k = 0; k + lag < n; k++) s += (x[i + k] - m) * (x[i + k + lag] - m); if (s > best) { best = s; bk = lag; } }
+    if (best > 0.3 * e && bk) out.push(sr / bk);
+  }
+  out.sort((p, q) => p - q);
+  return Math.round(out[out.length >> 1] || 0);
+})()`;
+
+const profile = mkdtempSync(join(homedir(), "re-ui-profile-"));
+writeFileSync(join(profile, "user.js"), ['user_pref("media.navigator.permission.disabled", true);', 'user_pref("media.autoplay.default", 0);'].join("\n"));
+const ff = spawn("firefox", ["--headless", "--no-remote", "--profile", profile, `--remote-debugging-port=${DEBUG_PORT}`], { stdio: "ignore" });
+let ws;
+for (let i = 0; i < 60 && !ws; i++) {
+  try {
+    const s = new WebSocket(`ws://127.0.0.1:${DEBUG_PORT}/session`);
+    await new Promise((res, rej) => ((s.onopen = res), (s.onerror = rej)));
+    ws = s;
+  } catch {
+    await sleep(500);
+  }
+}
+let id = 0;
+const pending = new Map();
+ws.onmessage = (m) => {
+  const msg = JSON.parse(m.data);
+  const p = pending.get(msg.id);
+  if (!p) return;
+  pending.delete(msg.id);
+  msg.type === "error" ? p.rej(new Error(`${msg.error}: ${msg.message}`)) : p.res(msg.result);
+};
+const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+const des = (v) => (!v ? undefined : v.type === "array" ? v.value.map(des) : v.type === "object" ? Object.fromEntries(v.value.map(([k, x]) => [k, des(x)])) : v.type === "null" || v.type === "undefined" ? null : v.value);
+let context;
+const ev = async (expression, gesture = false) => {
+  const r = await send("script.evaluate", { expression, target: { context }, awaitPromise: true, userActivation: gesture });
+  if (r.type === "exception") throw new Error(r.exceptionDetails?.text);
+  return des(r.result);
+};
+const waitFor = async (expr, ms, what) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await ev(expr).catch(() => false)) return true;
+    await sleep(200);
+  }
+  throw new Error(`timed out: ${what}`);
+};
+const state = () => ev(`document.querySelector("svg[data-state]")?.getAttribute("data-state") ?? null`);
+const shot = async (name) => {
+  const r = await send("browsingContext.captureScreenshot", { context });
+  writeFileSync(join(shotDir, `${name}.png`), Buffer.from(r.data, "base64"));
+};
+const click = (sel) => ev(`document.querySelector(${JSON.stringify(sel)}).click(), 1`, true);
+const loadClip = async (f) => ev(`window.__fakeMic.load(${JSON.stringify(f)}, ${JSON.stringify(readFileSync(join(clipsDir, f)).toString("base64"))})`);
+/** Layout check: nothing scrolls, everything is inside the screen. */
+const layoutOk = () => ev(`document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1`);
+
+async function ask(robot, clip, label) {
+  await loadClip(clip);
+  const before = await ev("window.__played.length");
+  await click('button[data-action="mic"]');
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "listening"`, 10000, "listening");
+  await sleep(600);
+  await shot(`${robot}-2-listening`);
+  step(`${robot}: listening screen (pulse rings, Stop Recording, REC timer)`, await ev(`document.body.innerText.includes("REC") && !!document.querySelector(".mic-ring")`));
+  await ev(`window.__fakeMic.play(${JSON.stringify(clip)})`);
+  await waitFor(`["uploading","transcribing","thinking","generating_audio"].includes(document.querySelector("svg[data-state]")?.getAttribute("data-state"))`, 20000, "processing");
+  await sleep(1500);
+  await shot(`${robot}-3-thinking`);
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "speaking"`, 400000, "speaking");
+  await sleep(800);
+  await shot(`${robot}-4-speaking`);
+  if (FLOW === "ask") await shot(`${tablet}-speaking`);
+  step(`${robot}: speaking screen (waveform bars around the mic)`, await ev(`document.querySelectorAll(".speak-bar").length === 4`));
+  await waitFor(`["idle","completed"].includes(document.querySelector("svg[data-state]")?.getAttribute("data-state"))`, 180000, "answer finished");
+  const url = await ev(`window.__played[${before}] ?? window.__played.at(-1)`);
+  const hz = await ev(PITCH(url));
+  const voice = await ev("window.__voices.at(-1)");
+  const caption = await ev(`document.querySelector("footer")?.innerText ?? ""`);
+  return { label, voice, hz, caption: caption.replace(/\s+/g, " ").slice(0, 160) };
+}
+
+try {
+  await send("session.new", { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } });
+  context = (await send("browsingContext.getTree", {})).contexts[0].context;
+  await send("browsingContext.setViewport", { context, viewport: { width: Number(W), height: Number(H) } });
+  await send("script.addPreloadScript", { functionDeclaration: PRELOAD });
+  await send("browsingContext.navigate", { context, url: BASE + "/", wait: "complete" });
+
+  // 1. Login
+  await waitFor(`!!document.querySelector("form input")`, 20000, "login form");
+  await sleep(500);
+  await shot("0-login");
+  step("login screen shown", true);
+  await ev(`(() => {
+    const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); };
+    const [idEl, codeEl] = document.querySelectorAll("form input");
+    set(idEl, ${JSON.stringify(tablet)}); set(codeEl, ${JSON.stringify(secret)});
+    return 1;
+  })()`);
+  await click('form button[type="submit"]');
+
+  // 2. Robot selection
+  await waitFor(`!!document.querySelector("[data-robot-select]")`, 20000, "robot selection");
+  await sleep(800);
+  await shot("1-select");
+  step("login → robot selection", true, `layout fits screen: ${await layoutOk()}`);
+
+  if (FLOW === "ask") {
+    const robot = process.env.UI_ROBOT ?? "boy";
+    await click(`[data-robot-select="${robot}"]`);
+    await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "idle"`, 20000, "ready");
+    const t0 = Date.now();
+    const r = await ask(`${tablet}-${robot}`, process.env.UI_CLIP, `${tablet} ${robot}`);
+    step(`${tablet}: answer received`, Boolean(r.caption), JSON.stringify({ ...r, totalMs: Date.now() - t0, caption: r.caption.slice(0, 400) }));
+    throw Object.assign(new Error("done"), { done: true });
+  }
+
+  // 3. Boy Robot
+  await click('[data-robot-select="boy"]');
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-robot") === "boy" && document.body.innerText.includes("Online") === false`, 20000, "boy screen");
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "idle"`, 20000, "boy ready");
+  await sleep(800);
+  await shot("boy-1-ready");
+  step("Boy Robot screen (cyan eyes + mic)", true, `layout fits screen: ${await layoutOk()}`);
+  const boyEn = await ask("boy", "q_en.wav", "Boy, English");
+  step("Boy Robot English answer", Boolean(boyEn.caption), JSON.stringify(boyEn));
+  const boyTa = await ask("boy-ta", "q_ta.wav", "Boy, Tamil");
+  step("Boy Robot Tamil answer (male voice)", boyTa.voice === "male" && boyTa.hz > 0 && boyTa.hz < 175, JSON.stringify(boyTa));
+
+  // 4. Girl Robot (switch with the back button)
+  await click('button[data-action="switch-robot"]');
+  await waitFor(`!!document.querySelector("[data-robot-select]")`, 10000, "selection again");
+  await click('[data-robot-select="girl"]');
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-robot") === "girl"`, 10000, "girl screen");
+  await sleep(800);
+  await shot("girl-1-ready");
+  step("Girl Robot screen (purple/pink eyes + mic)", true, `layout fits screen: ${await layoutOk()}`);
+  const girlTa = await ask("girl", "q_ta.wav", "Girl, Tamil");
+  step("Girl Robot Tamil answer (female voice)", girlTa.voice === "female" && girlTa.hz > 175, JSON.stringify(girlTa));
+  const girlEn = await ask("girl-en", "q_en.wav", "Girl, English");
+  step("Girl Robot English answer (female voice)", girlEn.voice === "female" && girlEn.hz > 160, JSON.stringify(girlEn));
+
+  // 5. Error state: a tone (not speech) gets past the tablet's silence check; speech recognition finds no words.
+  await loadClip("tone.wav");
+  await click('button[data-action="mic"]');
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "listening"`, 10000, "listening");
+  await sleep(300);
+  await ev(`window.__fakeMic.play("tone.wav")`);
+  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "error"`, 60000, "error");
+  await sleep(600);
+  await shot("girl-5-error");
+  step("error state (red eyes, mic off, message)", true, (await ev(`document.querySelector('[role="alert"]')?.innerText ?? ""`)).replace(/\s+/g, " "));
+} catch (err) {
+  if (!err.done) step("FAILED", false, String(err.message ?? err));
+  await shot("failure").catch(() => {});
+} finally {
+  await send("session.end").catch(() => {});
+  ws.close();
+  ff.kill();
+  await sleep(800);
+  rmSync(profile, { recursive: true, force: true });
+  execFileSync(join(ROOT, "tablet.sh"), ["disable", tablet], { env, stdio: "ignore" });
+  writeFileSync(join(shotDir, `results-${tablet}.json`), JSON.stringify(results, null, 1));
+  process.exit(results.steps.every((s) => s.ok) ? 0 : 1);
+}

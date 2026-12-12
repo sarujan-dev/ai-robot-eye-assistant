@@ -1,18 +1,19 @@
 import type { TransportStatus } from "@/types/assistant";
 
 const DOT: Record<TransportStatus, string> = {
-  online: "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]",
-  connecting: "bg-amber-300 animate-pulse",
-  offline: "bg-rose-400",
-  unpaired: "bg-slate-400",
-  simulation: "bg-fuchsia-400 shadow-[0_0_10px_rgba(232,121,249,0.8)]",
+  online: "bg-emerald-400",
+  connecting: "bg-amber-300 animate-pulse motion-reduce:animate-none",
+  offline: "bg-error",
+  unpaired: "bg-outline",
+  simulation: "bg-girl-glow",
 };
 
+/** Connection state pill (Stitch style). */
 export function ConnectionBadge({ status, label }: { status: TransportStatus; label: string }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1 text-xs text-slate-300">
+    <span role="status" className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-4 py-1.5 text-on-surface-variant">
       <span aria-hidden className={`size-2 rounded-full ${DOT[status]}`} />
-      {label}
+      <span className="font-label text-xs tracking-[0.5px]">{label}</span>
     </span>
   );
 }

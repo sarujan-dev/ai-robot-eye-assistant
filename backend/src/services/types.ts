@@ -1,6 +1,9 @@
 export type Language = "ta" | "en" | "si";
 export type LanguageChoice = Language | "auto";
 export const LANGUAGE_CHOICES = ["auto", "ta", "en", "si"] as const;
+/** The robot's voice: Boy Robot = male, Girl Robot = female. Not stored; carried with the queued job. */
+export const VOICES = ["male", "female"] as const;
+export type Voice = (typeof VOICES)[number];
 
 /** The authenticated caller of a request or socket. */
 export interface SessionContext {

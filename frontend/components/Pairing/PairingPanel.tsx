@@ -32,29 +32,29 @@ export function PairingPanel({ onPair, labels }: { onPair: (tabletId: string, se
   };
 
   const field =
-    "min-h-12 w-full rounded-xl border border-cyan-400/30 bg-slate-950/70 px-4 text-base text-slate-100 outline-none focus:border-cyan-300";
+    "min-h-12 w-full rounded-2xl border border-outline-variant bg-surface-container-lowest px-4 font-body text-base text-on-surface outline-none transition-colors focus:border-boy-glow";
 
   return (
-    <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-3 rounded-2xl border border-cyan-400/25 bg-slate-900/70 p-5 backdrop-blur">
-      <h2 className="text-lg font-medium text-cyan-100">{labels.title}</h2>
-      <p className="text-sm text-slate-400">{labels.help}</p>
-      <label className="flex flex-col gap-1 text-sm text-slate-300">
+    <form onSubmit={submit} className="flex w-full max-w-md flex-col gap-4 rounded-[32px] border border-boy-accent/40 bg-surface-container p-8 shadow-xl">
+      <h2 className="font-headline text-2xl font-semibold text-on-surface">{labels.title}</h2>
+      <p className="font-body text-sm text-on-surface-variant">{labels.help}</p>
+      <label className="flex flex-col gap-1.5 font-label text-xs tracking-[0.5px] text-on-surface-variant">
         {labels.tabletId}
         <input className={field} value={tabletId} onChange={(e) => setTabletId(e.target.value)} placeholder="tablet-1" autoCapitalize="none" autoCorrect="off" required />
       </label>
-      <label className="flex flex-col gap-1 text-sm text-slate-300">
+      <label className="flex flex-col gap-1.5 font-label text-xs tracking-[0.5px] text-on-surface-variant">
         {labels.code}
         <input className={field} value={code} onChange={(e) => setCode(e.target.value)} type="password" autoComplete="off" required />
       </label>
       {failed && (
-        <p role="alert" className="text-sm text-rose-300">
+        <p role="alert" className="font-body text-sm text-error">
           {labels.failed}
         </p>
       )}
       <button
         type="submit"
         disabled={busy}
-        className="min-h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 font-medium text-slate-950 disabled:opacity-50"
+        className="mt-1 min-h-14 rounded-2xl bg-primary-container font-label text-[15px] font-semibold tracking-[0.25px] text-on-primary-container transition-transform duration-[180ms] ease-out hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
       >
         {labels.submit}
       </button>

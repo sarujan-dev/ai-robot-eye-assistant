@@ -31,6 +31,27 @@ type Dict = {
   autoLanguage: string;
   detected: string;
   errors: Record<string, string>;
+  robot: {
+    appName: string;
+    chooseTitle: string;
+    chooseSubtitle: string;
+    boy: string;
+    girl: string;
+    tagline: string;
+    select: string;
+    chooseFooter: string;
+    signOut: string;
+    signOutConfirm: string;
+    switchRobot: string;
+    companion: string;
+    listeningMode: string;
+    ready: string;
+    standby: string;
+    recording: string;
+    processing: string;
+    speakingHint: string;
+    errorHint: string;
+  };
 };
 
 const en: Dict = {
@@ -116,6 +137,27 @@ const en: Dict = {
     input_missing: "The recording is no longer available. Please speak again.",
     internal_error: "Something went wrong. Please try again.",
     unknown: "Something went wrong. Please try again.",
+  },
+  robot: {
+    appName: "AI ROBOT ASSISTANT",
+    chooseTitle: "Choose Your Robot Assistant",
+    chooseSubtitle: "Who would you like to talk to today?",
+    boy: "Boy Robot",
+    girl: "Girl Robot",
+    tagline: "Your friendly AI companion.",
+    select: "Select",
+    chooseFooter: "TAP A CHARACTER TO BEGIN VOICE SESSION",
+    signOut: "Sign Out",
+    signOutConfirm: "Sign out this device? It will need its tablet ID and code to connect again.",
+    switchRobot: "Switch robot",
+    companion: "AI VOICE COMPANION",
+    listeningMode: "LISTENING MODE",
+    ready: "Ready to talk",
+    standby: "MICROPHONE STANDBY • TAP TO SPEAK",
+    recording: "RECORDING ACTIVE • SPEAK NATURALLY",
+    processing: "WORKING ON YOUR QUESTION",
+    speakingHint: "TAP MIC TO INTERRUPT",
+    errorHint: "CHECK MICROPHONE PERMISSIONS OR NETWORK CONNECTION",
   },
 };
 
@@ -203,6 +245,27 @@ const ta: Dict = {
     internal_error: "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்.",
     unknown: "ஏதோ தவறு நடந்தது. மீண்டும் முயலவும்.",
   },
+  robot: {
+    appName: "AI ரோபோ உதவியாளர்",
+    chooseTitle: "உங்கள் ரோபோ உதவியாளரைத் தேர்ந்தெடுக்கவும்",
+    chooseSubtitle: "இன்று யாருடன் பேச விரும்புகிறீர்கள்?",
+    boy: "பையன் ரோபோ",
+    girl: "பெண் ரோபோ",
+    tagline: "உங்கள் நட்பான AI நண்பர்.",
+    select: "தேர்ந்தெடு",
+    chooseFooter: "குரல் உரையாடலைத் தொடங்க ஒரு ரோபோவைத் தட்டவும்",
+    signOut: "வெளியேறு",
+    signOutConfirm: "இந்தச் சாதனத்திலிருந்து வெளியேறவா? மீண்டும் இணைக்க டேப்லெட் ID மற்றும் குறியீடு தேவைப்படும்.",
+    switchRobot: "ரோபோவை மாற்று",
+    companion: "AI குரல் நண்பர்",
+    listeningMode: "கேட்கும் நிலை",
+    ready: "பேசத் தயார்",
+    standby: "மைக் தயார் • பேச தட்டவும்",
+    recording: "பதிவு நடக்கிறது • இயல்பாகப் பேசுங்கள்",
+    processing: "உங்கள் கேள்விக்குப் பதில் தயாராகிறது",
+    speakingHint: "இடைமறிக்க மைக்கைத் தட்டவும்",
+    errorHint: "மைக் அனுமதி அல்லது நெட்வொர்க் இணைப்பைச் சரிபார்க்கவும்",
+  },
 };
 
 const si: Dict = {
@@ -288,6 +351,27 @@ const si: Dict = {
     input_missing: "පටිගත කිරීම තවදුරටත් නැත. නැවත කතා කරන්න.",
     internal_error: "යමක් වැරදුණා. නැවත උත්සාහ කරන්න.",
     unknown: "යමක් වැරදුණා. නැවත උත්සාහ කරන්න.",
+  },
+  robot: {
+    appName: "AI රොබෝ සහායක",
+    chooseTitle: "ඔබේ රොබෝ සහායකයා තෝරන්න",
+    chooseSubtitle: "අද ඔබ කතා කිරීමට කැමති කා සමඟද?",
+    boy: "පිරිමි රොබෝ",
+    girl: "ගැහැණු රොබෝ",
+    tagline: "ඔබේ මිත්‍රශීලී AI සගයා.",
+    select: "තෝරන්න",
+    chooseFooter: "හඬ සැසිය ආරම්භ කිරීමට චරිතයක් තට්ටු කරන්න",
+    signOut: "ඉවත් වන්න",
+    signOutConfirm: "මෙම උපාංගයෙන් ඉවත් වන්නද? නැවත සම්බන්ධ වීමට ටැබ්ලට් ID සහ කේතය අවශ්‍ය වේ.",
+    switchRobot: "රොබෝ මාරු කරන්න",
+    companion: "AI හඬ සගයා",
+    listeningMode: "සවන් දෙන ප්‍රකාරය",
+    ready: "කතා කිරීමට සූදානම්",
+    standby: "මයික් සූදානම් • කතා කිරීමට තට්ටු කරන්න",
+    recording: "පටිගත වෙමින් • ස්වාභාවිකව කතා කරන්න",
+    processing: "ඔබේ ප්‍රශ්නය සකසමින්",
+    speakingHint: "බාධා කිරීමට මයික් තට්ටු කරන්න",
+    errorHint: "මයික් අවසර හෝ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න",
   },
 };
 

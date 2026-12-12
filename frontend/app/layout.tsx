@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Noto_Sans_Sinhala, Noto_Sans_Tamil, Orbitron } from "next/font/google";
+import { Noto_Sans_Sinhala, Noto_Sans_Tamil, Space_Grotesk, Space_Mono, Ubuntu } from "next/font/google";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served locally, so tablets need no internet access.
-const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+// Stitch design typography: Space Grotesk (headings), Ubuntu (body), Space Mono (labels).
+const grotesk = Space_Grotesk({ variable: "--font-grotesk", subsets: ["latin"], weight: ["500", "600", "700"] });
+const ubuntu = Ubuntu({ variable: "--font-ubuntu", subsets: ["latin"], weight: ["400", "500"] });
+const mono = Space_Mono({ variable: "--font-mono-label", subsets: ["latin"], weight: ["400", "700"] });
 const tamil = Noto_Sans_Tamil({ variable: "--font-tamil", subsets: ["tamil"] });
 const sinhala = Noto_Sans_Sinhala({ variable: "--font-sinhala", subsets: ["sinhala"] });
-const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], weight: ["500"] });
 
 export const metadata: Metadata = {
   title: "Robot Eye Assistant",
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#030712",
+  themeColor: "#080E1D",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -25,8 +27,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geist.variable} ${tamil.variable} ${sinhala.variable} ${orbitron.variable} h-full antialiased`}>
-      <body className="min-h-full bg-[#030712]">{children}</body>
+    <html lang="en" className={`${grotesk.variable} ${ubuntu.variable} ${mono.variable} ${tamil.variable} ${sinhala.variable} h-full antialiased`}>
+      <body className="min-h-full bg-background">{children}</body>
     </html>
   );
 }

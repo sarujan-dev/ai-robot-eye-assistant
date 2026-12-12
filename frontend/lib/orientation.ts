@@ -1,4 +1,6 @@
 /** Robot page layout: landscape (wide) or portrait (tall). */
+import { enterFullscreen } from "./kiosk";
+
 export type Orientation = "landscape" | "portrait";
 
 type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void> };
@@ -19,15 +21,13 @@ export async function lockOrientation(orientation: Orientation, fromTap: boolean
     /* usually: not in fullscreen, or not supported */
   }
   const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
-  if (!fromTap || !touch || !document.fullscreenEnabled || document.fullscreenElement) return "layout-only";
-  let entered = false;
+  if (!fromTap || !touch || !document.fullscreenEnabled) return "layout-only";
+  // Shares the tap's fullscreen request with kiosk mode (a tap allows only one), then tries again.
+  if (!(await enterFullscreen())) return "layout-only";
   try {
-    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-    entered = true;
     await so.lock(orientation);
     return "locked";
   } catch {
-    if (entered && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     return "layout-only";
   }
 }

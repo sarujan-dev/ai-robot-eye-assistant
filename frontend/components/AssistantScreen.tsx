@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useAssistant } from "@/hooks/useAssistant";
+import { useKiosk } from "@/hooks/useKiosk";
 import { useOrientation } from "@/hooks/useOrientation";
 import { useRobotChoice } from "@/hooks/useRobotChoice";
 import { isBusy } from "@/lib/assistantMachine";
@@ -117,6 +118,7 @@ function StatePill({
 }
 
 export function AssistantScreen() {
+  useKiosk();
   const [robot, setRobot] = useRobotChoice();
   const [orientation, toggleOrientation] = useOrientation();
   const {

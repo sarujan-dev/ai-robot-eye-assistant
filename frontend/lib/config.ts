@@ -36,6 +36,12 @@ export const clientConfig = {
    * owner's voice reliably, so the tablet uses the speak button. Build with NEXT_PUBLIC_WAKE_WORD=on to turn it on.
    */
   wakeWordEnabled: process.env.NEXT_PUBLIC_WAKE_WORD === "on",
+  /** Robot-device mode in a browser tab: "touch" (default) = taps on touch devices go fullscreen; "always"; "off". */
+  kioskFullscreen: (["touch", "always", "off"].includes(process.env.NEXT_PUBLIC_KIOSK_FULLSCREEN ?? "")
+    ? process.env.NEXT_PUBLIC_KIOSK_FULLSCREEN
+    : "touch") as "touch" | "always" | "off",
+  /** Keep the tablet screen on while the app is open ("off" lets it sleep as usual). */
+  keepScreenOn: process.env.NEXT_PUBLIC_KEEP_SCREEN_ON !== "off",
   wakePhrase: process.env.NEXT_PUBLIC_WAKE_PHRASE || "Hey Robot",
   /** sherpa-onnx keyword line(s): word pieces from the model's bpe.model, then @name. One phrase per line. */
   wakeKeywords: process.env.NEXT_PUBLIC_WAKE_KEYWORDS || "▁HE Y ▁RO B O T @HEY_ROBOT",

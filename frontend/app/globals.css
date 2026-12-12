@@ -107,7 +107,20 @@ body {
   color: #e2e8f0;
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  /* no pull-to-refresh or scroll bounce */
   overscroll-behavior: none;
+}
+
+/* Robot device: no text-selection handles or long-press menus on the interface (form fields still work). */
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* Dark backdrop: soft cyan/purple light and a faint technical grid. No images, no filters. */

@@ -11,9 +11,11 @@ const tamil = Noto_Sans_Tamil({ variable: "--font-tamil", subsets: ["tamil"] });
 const sinhala = Noto_Sans_Sinhala({ variable: "--font-sinhala", subsets: ["sinhala"] });
 
 export const metadata: Metadata = {
-  title: "Robot Eye Assistant",
-  description: "Multilingual voice assistant — Tamil, English, Sinhala",
-  appleWebApp: { capable: true, title: "Robot Eye", statusBarStyle: "black-translucent" },
+  title: "AI Robot Assistant",
+  description: "Multilingual robot voice assistant: Tamil, English, Sinhala",
+  applicationName: "AI Robot Assistant",
+  appleWebApp: { capable: true, title: "AI Robot", statusBarStyle: "black-translucent" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
   // Static file (public/manifest.webmanifest) so the app can also be built as plain files for HTTPS serving.
   manifest: "/manifest.webmanifest",
 };
@@ -23,6 +25,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Robot device: no accidental pinch-zoom breaking the layout.
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

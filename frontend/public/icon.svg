@@ -1,13 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- AI Robot Assistant app icon (Stitch design): two lens eyes with the microphone below. Full-bleed background,
+       artwork inside the central 80 % so it also works as a maskable (Android adaptive) icon. -->
   <defs>
-    <radialGradient id="i"><stop offset="0" stop-color="#e0fbff"/><stop offset=".3" stop-color="#22d3ee"/><stop offset=".75" stop-color="#2563eb"/><stop offset="1" stop-color="#0b1f4a"/></radialGradient>
-    <radialGradient id="g"><stop offset="0" stop-color="#22d3ee" stop-opacity=".45"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#00E5FF" stop-opacity=".22"/><stop offset="1" stop-color="#00E5FF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A5568"/><stop offset=".5" stop-color="#1E293B"/><stop offset="1" stop-color="#0F172A"/></linearGradient>
+    <radialGradient id="iris"><stop offset="0" stop-color="#070B14"/><stop offset=".5" stop-color="#00E5FF"/><stop offset=".75" stop-color="#0EA5E9" stop-opacity=".6"/><stop offset="1" stop-color="#070B14" stop-opacity="0"/></radialGradient>
+    <g id="eye">
+      <circle r="62" fill="url(#metal)" stroke="#334155" stroke-width="2"/>
+      <circle r="55" fill="#0D1322" stroke="#475569" stroke-width="1.5" stroke-dasharray="14 5"/>
+      <circle r="44" fill="none" stroke="#0EA5E9" stroke-width="3"/>
+      <circle r="38" fill="#070B14"/>
+      <circle r="30" fill="url(#iris)"/>
+      <circle r="19" fill="#070B14" stroke="#00E5FF" stroke-width="5"/>
+      <circle r="19" fill="none" stroke="#C3F5FF" stroke-width="1.6"/>
+      <circle r="11" fill="#050811"/>
+      <path d="M-30 -17 A35 35 0 0 1 14 -32 L6 -16 A19 19 0 0 0 -17 -8 Z" fill="#fff" fill-opacity=".16"/>
+      <circle cx="-9" cy="-9" r="3.5" fill="#fff" fill-opacity=".4"/>
+    </g>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#030712"/>
-  <circle cx="256" cy="256" r="230" fill="url(#g)"/>
-  <circle cx="256" cy="256" r="196" fill="none" stroke="#22d3ee" stroke-width="8" stroke-dasharray="90 50 24 50" opacity=".6"/>
-  <circle cx="256" cy="256" r="160" fill="#030a18" stroke="#12304f" stroke-width="8"/>
-  <circle cx="256" cy="256" r="104" fill="url(#i)"/>
-  <circle cx="256" cy="256" r="40" fill="#01030a"/>
-  <ellipse cx="222" cy="214" rx="18" ry="11" fill="#fff" opacity=".8"/>
+  <rect width="512" height="512" fill="#080E1D"/>
+  <circle cx="256" cy="240" r="210" fill="url(#glow)"/>
+  <use href="#eye" x="178" y="214"/>
+  <use href="#eye" x="334" y="214"/>
+  <circle cx="256" cy="346" r="40" fill="#00E5FF" stroke="#0EA5E9" stroke-opacity=".35" stroke-width="8"/>
+  <g fill="none" stroke="#00363D" stroke-width="6" stroke-linecap="round">
+    <rect x="246" y="322" width="20" height="32" rx="10" fill="#00363D" stroke="none"/>
+    <path d="M236 344a20 20 0 0 0 40 0M256 364v8"/>
+  </g>
 </svg>

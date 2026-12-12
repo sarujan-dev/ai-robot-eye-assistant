@@ -61,6 +61,9 @@ for private LAN addresses (10.x, 172.16–31.x, 192.168.x, 127.x), `localhost` a
 were stolen, it could not be used to impersonate any public website to the tablets (verified: a certificate for
 www.google.com signed by this CA is rejected). The key `certs/ca.key` stays on the laptop (mode 600, git-ignored).
 
+To make each tablet look like a dedicated robot (installed fullscreen app, pinning, kiosk mode), continue with
+**`docs/ANDROID_KIOSK.md`**.
+
 ## 4. Maintenance
 
 | Situation | What to do |

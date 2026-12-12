@@ -39,7 +39,7 @@ scripts/      make-certs.sh, check-prereqs.sh, dev.sh, test and demo scripts
 certs/        local CA + HTTPS certificate (git-ignored; made by make-certs.sh)
 start.sh      one-command start (production, HTTPS)
 tablet.sh     add / list / rotate / disable tablets
-docs/         DEPLOYMENT, ARCHITECTURE, PIPELINE, API, HARDWARE, TROUBLESHOOTING, WEB_SEARCH
+docs/         DEPLOYMENT, ARCHITECTURE, PIPELINE, API, HARDWARE, TROUBLESHOOTING, WEB_SEARCH, ANDROID_KIOSK
 ```
 
 ## Development
@@ -109,6 +109,7 @@ It uses Firefox's fake microphone, so recording and upload are real.
 | UI | Stitch redesign: login, robot selection, Boy/Girl robots with male/female voices | ✅ done (`scripts/ui-e2e.mjs`) |
 | S | Web search for current / specific factual questions | ✅ done (docs/WEB_SEARCH.md) |
 | R | Rotate-screen button on the robot pages (portrait / landscape, remembered per tablet) | ✅ done (docs/TROUBLESHOOTING.md) |
+| K | Android robot-device (kiosk) mode: installable fullscreen app, screen kept on, pinning / Lock Task guide | ✅ done (docs/ANDROID_KIOSK.md); ⚠️ install and pinning still to check on the tablets |
 
 ## Important notes
 

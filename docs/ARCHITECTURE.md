@@ -29,6 +29,7 @@
 | AI service | Audio preprocessing, STT, language detection, TTS | Accept connections from anything other than localhost |
 | Claude CLI | Generate the answer text | Run tools, read or write files, use MCP servers |
 | Web search (backend) | Search the web for current / specific facts; give Claude the results as untrusted data (docs/WEB_SEARCH.md) | Send keys to tablets; let the answering CLI use tools (only the separate search step may use WebSearch) |
+| Chemistry knowledge base (AI service + backend) | Classify chemistry questions, retrieve book passages (local FAISS), compute numbers (SymPy), check Claude's answer (chemistry/README.md) | Store anything on tablets; let Claude compute numbers itself; use cloud vector databases or paid embedding APIs |
 
 ## Key decisions
 

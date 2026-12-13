@@ -34,6 +34,14 @@ storage/eval/
 *.ogg
 *.mp3
 
+# Chemistry knowledge base: documents (copyright of their owners), index and metadata stay on this laptop
+chemistry/documents/**/*
+!chemistry/documents/**/
+!chemistry/documents/**/README.md
+chemistry/data/**/*
+!chemistry/data/**/
+!chemistry/data/README.md
+
 # Claude CLI sandbox working directory
 .claude-sandbox/
 

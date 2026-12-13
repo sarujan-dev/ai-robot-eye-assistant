@@ -65,6 +65,9 @@ const EnvSchema = z.object({
 
   // Web search for current / specific factual questions (backend only; never sent to tablets).
   /** "claude": the Claude Code CLI's own WebSearch tool (no key, uses the CLI login). "tavily": Tavily API (needs WEB_SEARCH_API_KEY). "off": no search. */
+  /** Local chemistry knowledge base in the AI service (chemistry/README.md). "off" = chemistry questions take the normal path. */
+  CHEMISTRY_ENABLED: z.enum(["on", "off"]).default("on"),
+  CHEMISTRY_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
   WEB_SEARCH_PROVIDER: z.enum(["claude", "tavily", "off"]).default("claude"),
   WEB_SEARCH_API_KEY: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
   /** Default: 45000 for "claude" (it searches and reads), 10000 for "tavily". */

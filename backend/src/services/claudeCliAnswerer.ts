@@ -5,6 +5,7 @@ import { runCli } from "./cliRunner.js";
 import { PipelineError, type AnswerProvider } from "./pipeline.js";
 import { classifyQuestion, type QuestionKind } from "./questionRouter.js";
 import { SearchError, type SearchResponse, type WebSearchService } from "./webSearch.js";
+import { calcRequest, ChemistryUnavailable, lookupRequest, type Calculation, type ChemistryAudit, type ChemistryClient, type ChemPrepared } from "./chemistry.js";
 import type { Language } from "./types.js";
 
 const LANGUAGE_NAMES: Record<Language, string> = {
@@ -40,6 +41,12 @@ export interface ClaudeCliOptions {
   /** Called for every search, so the sources behind an answer can be audited in the server log. */
   onSearch?: (audit: SearchAudit) => void;
   today?: () => string;
+  /** Local chemistry knowledge base (RAG + calculation tools); omitted = chemistry questions take the normal path. */
+  chemistry?: ChemistryClient;
+  /** Called once per chemistry answer: sources, calculation, warnings and timings, for the server log. */
+  onChemistry?: (audit: ChemistryAudit) => void;
+  /** Longest chemistry answer (characters); explanations need more room than small talk. TTS accepts up to 1200. */
+  chemistryMaxAnswerChars?: number;
 }
 
 /**
@@ -132,7 +139,7 @@ export function buildPrompt(history: ConversationTurn[], question: string): stri
 
 /** Removes characters that could fake the prompt's own markup. */
 function clean(text: string): string {
-  return text.replace(/<\/?(visitor|search_results)>/gi, "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim();
+  return text.replace(/<\/?(visitor|search_results|chemistry_sources|calculation)>/gi, "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim();
 }
 
 /** Search results as data for Claude: numbered, with source, date and whether the site is official. */
@@ -210,6 +217,12 @@ export class ClaudeCliAnswerer implements AnswerProvider {
     const today = (this.opts.today ?? (() => new Date().toISOString().slice(0, 10)))();
     const ask = (mode: AnswerMode, extra = "") => this.run(prompt + extra, systemPrompt(input.language, mode, today), signal);
 
+    // Chemistry questions: local knowledge base and calculation tools first (no web search needed).
+    if (this.opts.chemistry) {
+      const chem = await this.answerChemistry(input, prompt, signal);
+      if (chem) return chem;
+    }
+
     let raw: string;
     if (!search) {
       raw = await ask({ kind: "plain", canSearch: false });
@@ -253,6 +266,95 @@ export class ClaudeCliAnswerer implements AnswerProvider {
     const text = speakable(raw, this.opts.maxAnswerChars ?? 600);
     if (!text) throw new PipelineError("llm_failed", "I couldn't come up with an answer. Please try again.", true);
     return { text, language: input.language };
+  }
+
+  /**
+   * Chemistry path: Python classifies, retrieves passages and computes what it can; Claude explains; Python checks
+   * citations, numbers, formulas and equations. Claude may ask once for a calculation (CALC) and once for an English
+   * re-search of the books (LOOKUP). Returns null for non-chemistry questions or when the module is unavailable,
+   * so the normal path answers instead. Chemistry answers are in English.
+   */
+  private async answerChemistry(input: { requestId: string; question: string; language: Language }, prompt: string, signal: AbortSignal): Promise<{ text: string; language: Language } | null> {
+    const chem = this.opts.chemistry!;
+    const t0 = performance.now();
+    let prep: ChemPrepared;
+    try {
+      prep = await chem.prepare({ question: input.question, language: input.language }, signal);
+    } catch (err) {
+      if (signal.aborted) throw signal.reason;
+      if (err instanceof ChemistryUnavailable) {
+        this.opts.onChemistry?.({ requestId: input.requestId, route: "unavailable", sources: [], timings: {}, error: err.message });
+        return null;
+      }
+      throw err;
+    }
+    if (prep.route === "general" || !prep.system || prep.context === undefined) return null;
+
+    const route = prep.route;
+    const timings: Record<string, unknown> = { prepareMs: Math.round(performance.now() - t0), ...prep.timings, claudeMs: [] as number[] };
+    const claudeMs = timings.claudeMs as number[];
+    const audit: ChemistryAudit = { requestId: input.requestId, route, topic: prep.topic, level: prep.level, sufficient: prep.sufficient, bestScore: prep.bestScore, sources: [], timings };
+    let calculation: Calculation | null = (prep.calculation as Calculation | null | undefined) ?? null;
+    if (calculation) audit.calculation = { tool: calculation.tool, ok: !("error" in calculation), via: "question" };
+    let lookup: string | undefined;
+
+    const askClaude = async (p: ChemPrepared) => {
+      const t = performance.now();
+      const out = await this.run(prompt + "\n" + p.context, p.system!, signal);
+      claudeMs.push(Math.round(performance.now() - t));
+      return out;
+    };
+    let raw = await askClaude(prep);
+    for (let round = 0; round < 2; round++) {
+      const calc = prep.calcToolsAllowed ? calcRequest(raw) : null;
+      const look = !calc && prep.lookupAllowed && !lookup ? lookupRequest(raw) : null;
+      if (!calc && !look) break;
+      const t = performance.now();
+      if (calc) {
+        calculation = await chem.calculate(calc.tool, calc.args, signal).catch((err) => {
+          if (signal.aborted) throw signal.reason;
+          return { tool: calc.tool, error: "calculation tools unavailable" } as Calculation;
+        });
+        timings.calcToolMs = Math.round(performance.now() - t);
+        audit.calculation = { tool: calc.tool, ok: !("error" in calculation), via: "claude" };
+      } else {
+        lookup = look!;
+        audit.lookup = lookup;
+      }
+      prep = await chem.prepare({ question: input.question, language: input.language, query: lookup, calculation, route }, signal);
+      timings[`prepare${round + 2}Ms`] = Math.round(performance.now() - t);
+      raw = await askClaude(prep);
+    }
+    if (calcRequest(raw) || lookupRequest(raw)) {
+      throw new PipelineError("llm_failed", "I couldn't work that out reliably. Please try asking in a different way.", true);
+    }
+
+    const passages = prep.passages ?? [];
+    audit.sources = passages.map((p) => ({ title: p.title, page: p.page, score: p.score }));
+    audit.sufficient = prep.sufficient;
+    let answer = raw;
+    const tv = performance.now();
+    try {
+      const v = await chem.validate(raw, passages, calculation, signal);
+      answer = v.answer;
+      audit.cited = v.cited.map((c) => ({ title: c.title, page: c.page }));
+      audit.warnings = v.warnings;
+    } catch (err) {
+      if (signal.aborted) throw signal.reason;
+      // Unchecked: at least remove the citation markers rather than read them aloud.
+      answer = raw.replace(/\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, "");
+      audit.warnings = ["answer could not be validated: chemistry service unavailable"];
+    }
+    timings.validateMs = Math.round(performance.now() - tv);
+    this.opts.onChemistry?.(audit);
+    // The validator's closing "Source: …" sentence must survive the length cap: shorten the explanation instead.
+    const max = this.opts.chemistryMaxAnswerChars ?? 1100;
+    const m = /\s(Sources?: [^]*)$/.exec(answer);
+    const source = m && audit.cited?.length ? m[1]! : "";
+    const body = speakable(source ? answer.slice(0, m!.index) : answer, max - (source ? source.length + 1 : 0));
+    const text = source && body ? `${body} ${source}` : body;
+    if (!text) throw new PipelineError("llm_failed", "I couldn't come up with an answer. Please try again.", true);
+    return { text, language: "en" };
   }
 
   private async run(prompt: string, system: string, signal: AbortSignal): Promise<string> {

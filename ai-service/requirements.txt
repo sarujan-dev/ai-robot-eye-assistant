@@ -16,6 +16,12 @@ huggingface-hub==2.7.0  # model downloads (scripts/download_models.py only)
 # Text-to-speech (GPL-3.0 engine; voices are separate files with their own licences, see docs/HARDWARE.md)
 piper-tts==1.9.0
 
+# Chemistry knowledge base (chemistry/README.md). Embeddings run on onnxruntime + tokenizers (installed with
+# faster-whisper and piper-tts), so no PyTorch is needed. PyMuPDF is AGPL-3.0 (used locally to read PDFs).
+faiss-cpu==1.16.1
+pymupdf==2.2
+sympy==1.14.0
+
 # Dev
 pytest==9.2.0
 httpx==0.29.0

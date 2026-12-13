@@ -10,6 +10,7 @@ import { Gate } from "./queue/gate.js";
 import { AiServiceClient } from "./services/aiServiceClient.js";
 import { GreetingService } from "./services/greetingService.js";
 import { ClaudeCliAnswerer } from "./services/claudeCliAnswerer.js";
+import { HttpChemistryClient } from "./services/chemistry.js";
 import { ClaudeCliSearchProvider, TavilyProvider, WebSearchService } from "./services/webSearch.js";
 import { AiServiceRecognizer, AiServiceSynthesizer, NotReadyStage, StagedPipeline, type VoicePipeline } from "./services/pipeline.js";
 import { SessionService } from "./services/sessionService.js";
@@ -59,6 +60,8 @@ export async function createContext(
       search: createWebSearch(env),
       // Sources behind each answer are kept in the server log, so answers can be audited.
       onSearch: (audit) => log.info({ search: audit }, audit.error ? "web search failed" : "web search"),
+      chemistry: env.CHEMISTRY_ENABLED === "on" ? new HttpChemistryClient(env.AI_SERVICE_URL, env.CHEMISTRY_TIMEOUT_MS) : undefined,
+      onChemistry: (audit) => log.info({ chemistry: audit }, audit.error ? "chemistry module unavailable" : "chemistry answer"),
     });
     await cli.init();
     answerer = cli;

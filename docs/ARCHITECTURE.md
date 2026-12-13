@@ -30,6 +30,7 @@
 | Claude CLI | Generate the answer text | Run tools, read or write files, use MCP servers |
 | Web search (backend) | Search the web for current / specific facts; give Claude the results as untrusted data (docs/WEB_SEARCH.md) | Send keys to tablets; let the answering CLI use tools (only the separate search step may use WebSearch) |
 | Chemistry knowledge base (AI service + backend) | Classify chemistry questions, retrieve book passages (local FAISS), compute numbers (SymPy), check Claude's answer (chemistry/README.md) | Store anything on tablets; let Claude compute numbers itself; use cloud vector databases or paid embedding APIs |
+| Chemistry visual lessons (AI service + backend + tablet) | Match practical questions to approved animation templates, check Claude's JSON lesson plan, time each step to the narration, stream verified videos, render optional Manim videos in the background (chemistry/visual_learning/README.md) | Run code written by Claude; show unverified videos to students; make students wait for a render |
 
 ## Key decisions
 

@@ -26,7 +26,7 @@ L = "[A-Za-z\u0B80-\u0BFF\u0D80-\u0DFF\u200c\u200d]"  # Latin, Tamil and Sinhala
 STRONG_EN = [
     r"chemistry", r"chemicals?", r"chemically", r"atoms?", r"atomic", r"molecules?", r"molecular", r"electrons?", r"protons?", r"neutrons?",
     r"isotopes?", r"periodic table", r"covalent", r"ionic", r"valen(ce|cy)", r"electronegativ\w*", r"oxidation", r"redox", r"oxidi[sz]\w*",
-    r"acids?", r"acidic", r"alkal(i|is|ine)", r"ph", r"p h", r"moles?", r"molar", r"molarity", r"molality", r"stoichiometr\w*", r"titrations?",
+    r"acids?", r"acid-base", r"acidic", r"alkal(i|is|ine)", r"ph", r"p h", r"moles?", r"molar", r"molarity", r"molality", r"stoichiometr\w*", r"titrations?",
     r"catalysts?", r"enthalpy", r"entropy", r"gibbs", r"chemical equilibrium", r"le chatelier\w*", r"reaction rates?", r"rate laws?",
     r"kinetics", r"electrolysis", r"electroly\w+", r"electrochemi\w*", r"galvanic", r"anodes?", r"cathodes?", r"hydrocarbons?",
     r"alkanes?", r"alkenes?", r"alkynes?", r"benzene", r"organic chemistry", r"polymers?", r"isomers?", r"isomerism", r"functional groups?",

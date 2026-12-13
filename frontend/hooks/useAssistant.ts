@@ -32,7 +32,7 @@ interface DiagEvent {
   [k: string]: unknown;
 }
 const diagStore: { events: DiagEvent[]; wake: { loadMs: number; busyMs: number; audioMs: number } | null } = { events: [], wake: null };
-function diag(name: string, data: Record<string, unknown> = {}) {
+export function diag(name: string, data: Record<string, unknown> = {}) {
   diagStore.events.push({ name, t: performance.timeOrigin + performance.now(), ...data });
   if (diagStore.events.length > 1000) diagStore.events.splice(0, 200);
 }
@@ -114,13 +114,22 @@ export function useAssistant(options: { voice?: RobotVoice } = {}) {
   }, [options.voice]);
 
   const player = useAudioPlayer({ levelRef });
+  /**
+   * Set by the lesson screen while a lesson video is still finishing its last step: when the narration ends
+   * first, the robot waits for it (at most 15 s) before the eyes come back. Interruptions never wait.
+   */
+  const lessonFinish = useRef<(() => Promise<void>) | null>(null);
 
   const playResponse = useCallback(
     async (url: string) => {
       try {
         await player.play(url, {
           onStart: () => dispatch({ type: "playback_started" }),
-          onEnd: () => dispatch({ type: "playback_ended" }),
+          onEnd: (interrupted) => {
+            const wait = !interrupted && modelRef.current.lesson ? lessonFinish.current : null;
+            if (!wait) return dispatch({ type: "playback_ended" });
+            void Promise.race([wait(), new Promise((r) => setTimeout(r, 15_000))]).then(() => dispatch({ type: "playback_ended" }));
+          },
         });
       } catch (err) {
         const code = err instanceof PlaybackError ? err.code : "playback_failed";
@@ -557,6 +566,8 @@ export function useAssistant(options: { voice?: RobotVoice } = {}) {
     language,
     setLanguage,
     levelRef,
+    /** Lesson screen: narration position, and the hook through which it delays the end for a finishing video. */
+    lessonPlayback: { position: player.position, finishRef: lessonFinish },
     actions: { enable, askNow, signOut, toggleMic, startListening, stopListening, replay, interrupt, retry, dismiss, pair },
     devDispatch,
   };

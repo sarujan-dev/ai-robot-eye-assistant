@@ -22,7 +22,7 @@ interface Graph {
 export function useAudioPlayer(opts: { levelRef: RefObject<number> }) {
   const graph = useRef<Graph | null>(null);
   const raf = useRef(0);
-  const handlers = useRef<{ onStart?: () => void; onEnd?: () => void }>({});
+  const handlers = useRef<{ onStart?: () => void; onEnd?: (interrupted?: boolean) => void }>({});
   const { levelRef } = opts;
 
   const ensureGraph = useCallback((): Graph => {
@@ -58,7 +58,7 @@ export function useAudioPlayer(opts: { levelRef: RefObject<number> }) {
   );
 
   const play = useCallback(
-    async (url: string, callbacks: { onStart: () => void; onEnd: () => void }) => {
+    async (url: string, callbacks: { onStart: () => void; onEnd: (interrupted?: boolean) => void }) => {
       const g = ensureGraph();
       handlers.current = callbacks;
       g.audio.onplaying = () => {
@@ -112,8 +112,15 @@ export function useAudioPlayer(opts: { levelRef: RefObject<number> }) {
     g.audio.pause();
     g.audio.currentTime = 0;
     stopMeter();
-    handlers.current.onEnd?.();
+    handlers.current.onEnd?.(true);
   }, [stopMeter]);
+
+  /** Where playback is now (for lesson steps that follow the narration). */
+  const position = useCallback((): { ms: number; durationMs: number | null } | null => {
+    const a = graph.current?.audio;
+    if (!a) return null;
+    return { ms: a.currentTime * 1000, durationMs: Number.isFinite(a.duration) ? a.duration * 1000 : null };
+  }, []);
 
   useEffect(
     () => () => {
@@ -123,5 +130,5 @@ export function useAudioPlayer(opts: { levelRef: RefObject<number> }) {
     [],
   );
 
-  return useMemo(() => ({ play, stop, prime }), [play, stop, prime]);
+  return useMemo(() => ({ play, stop, prime, position }), [play, stop, prime, position]);
 }

@@ -15,6 +15,7 @@ from chemistry.calculations import tools
 from chemistry.config import ChemSettings, get_settings
 from chemistry.rag.retrieval_service import KnowledgeBase
 from chemistry.router.chemistry_classifier import classify
+from chemistry.visual_learning.service import VisualLearning
 
 log = logging.getLogger("chemistry")
 
@@ -32,6 +33,7 @@ class ChemistryService:
     def __init__(self, settings: ChemSettings | None = None) -> None:
         self.s = settings or get_settings()
         self.kb = KnowledgeBase(self.s)
+        self.visual = VisualLearning(self.s, self.kb.embedder)
         self.load_error: str | None = None
 
     def load(self) -> None:
@@ -51,12 +53,16 @@ class ChemistryService:
             stats = self.kb.stats() if self.kb.embedder.is_ready() else {}
         except Exception as exc:
             stats = {"error": str(exc)}
-        return {"ready": self.is_ready(), "enabled": self.s.enabled, "error": self.load_error, **stats}
+        return {"ready": self.is_ready(), "enabled": self.s.enabled, "error": self.load_error, **stats, "visual": self.visual.health()}
 
-    def prepare(self, question: str, language: str = "en", query: str | None = None, calculation: dict | None = None, route_hint: str | None = None) -> dict:
+    def prepare(self, question: str, language: str = "en", query: str | None = None, calculation: dict | None = None, route_hint: str | None = None, visual: bool = False) -> dict:
         t0 = time.perf_counter()
         c = classify(question)
         route = route_hint or c.route
+        # Wording that clearly names a practical chemistry process ("electricity passes through water") is chemistry
+        # even without a textbook keyword; only exact keyword matches count here, never similarity.
+        if route == "general" and visual and self.s.visual_enabled and self.visual.matcher.match(question, allow_meaning=False):
+            route = "chemistry"
         t1 = time.perf_counter()
         if route == "general":
             return {"route": "general", "timings": {"classifyMs": round((t1 - t0) * 1000, 1)}}
@@ -70,6 +76,9 @@ class ChemistryService:
         calc_tools_allowed = route == "calculation" and calc is None
         lookup_allowed = query is None and (language != "en" or not r.sufficient) and not r.error
         context = answer_generator.context_block(c.level, c.topic, r.passages, r.sufficient, calc, route == "unsafe")
+        system = answer_generator.system_prompt(calc_tools_allowed, lookup_allowed)
+        # Practical questions with an approved animation: Claude writes a lesson plan (JSON) instead of plain text.
+        plan = self.visual.plan(question, route, c.level, c.english_terms) if visual else None
         return {
             "route": route,
             "topic": c.topic,
@@ -82,7 +91,9 @@ class ChemistryService:
             "calculation": calc,
             "calcToolsAllowed": calc_tools_allowed,
             "lookupAllowed": lookup_allowed,
-            "system": answer_generator.system_prompt(calc_tools_allowed, lookup_allowed),
+            "system": system + plan["instructions"] if plan else system,
+            "plainSystem": system if plan else None,
+            "visual": {k: v for k, v in plan.items() if k != "instructions"} if plan else None,
             "context": context,
             "timings": {
                 "classifyMs": round((t1 - t0) * 1000 - c.calc_ms, 1),
@@ -109,6 +120,13 @@ class ChemistryService:
     def calculate(self, tool: str, args: dict | None) -> dict:
         t0 = time.perf_counter()
         out = tools.run(tool, args)
+        out["ms"] = round((time.perf_counter() - t0) * 1000, 2)
+        return out
+
+    def lesson(self, raw: str, template: str, level: str | None, question: str, passages: list[dict], calculation: dict | None, video: dict | None) -> dict:
+        refs = [PassageRef(int(p["chunkId"]), str(p["title"]), int(p.get("page") or 0)) for p in passages]
+        t0 = time.perf_counter()
+        out = self.visual.lesson(raw, template, level, question, refs, calculation, video)
         out["ms"] = round((time.perf_counter() - t0) * 1000, 2)
         return out
 

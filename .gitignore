@@ -41,6 +41,11 @@ chemistry/documents/**/*
 chemistry/data/**/*
 !chemistry/data/**/
 !chemistry/data/README.md
+chemistry/videos/**/*
+!chemistry/videos/README.md
+chemistry/video_metadata/*
+!chemistry/video_metadata/README.md
+chemistry/.venv-manim/
 
 # Claude CLI sandbox working directory
 .claude-sandbox/

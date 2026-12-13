@@ -5,7 +5,7 @@ import { runCli } from "./cliRunner.js";
 import { PipelineError, type AnswerProvider } from "./pipeline.js";
 import { classifyQuestion, type QuestionKind } from "./questionRouter.js";
 import { SearchError, type SearchResponse, type WebSearchService } from "./webSearch.js";
-import { calcRequest, ChemistryUnavailable, lookupRequest, type Calculation, type ChemistryAudit, type ChemistryClient, type ChemPrepared } from "./chemistry.js";
+import { calcRequest, ChemistryUnavailable, LessonRejected, lookupRequest, type Calculation, type ChemistryAudit, type ChemistryClient, type ChemPrepared, type Lesson } from "./chemistry.js";
 import type { Language } from "./types.js";
 
 const LANGUAGE_NAMES: Record<Language, string> = {
@@ -45,6 +45,8 @@ export interface ClaudeCliOptions {
   chemistry?: ChemistryClient;
   /** Called once per chemistry answer: sources, calculation, warnings and timings, for the server log. */
   onChemistry?: (audit: ChemistryAudit) => void;
+  /** Practical chemistry questions with an approved animation get a visual lesson (CHEMISTRY_VISUAL_ENABLED). */
+  chemistryVisual?: boolean;
   /** Longest chemistry answer (characters); explanations need more room than small talk. TTS accepts up to 1200. */
   chemistryMaxAnswerChars?: number;
 }
@@ -202,6 +204,14 @@ export interface SearchAudit {
   error?: string;
 }
 
+export interface AnswerWithLesson {
+  text: string;
+  language: Language;
+  /** A checked visual lesson for the tablet, and the narration per lesson step (spoken in order). */
+  lesson?: Lesson;
+  segments?: string[];
+}
+
 /** Answers with the Claude Code CLI, one process per question; searches the web first when the question needs it. */
 export class ClaudeCliAnswerer implements AnswerProvider {
   constructor(private readonly opts: ClaudeCliOptions) {}
@@ -274,12 +284,13 @@ export class ClaudeCliAnswerer implements AnswerProvider {
    * re-search of the books (LOOKUP). Returns null for non-chemistry questions or when the module is unavailable,
    * so the normal path answers instead. Chemistry answers are in English.
    */
-  private async answerChemistry(input: { requestId: string; question: string; language: Language }, prompt: string, signal: AbortSignal): Promise<{ text: string; language: Language } | null> {
+  private async answerChemistry(input: { requestId: string; question: string; language: Language }, prompt: string, signal: AbortSignal): Promise<AnswerWithLesson | null> {
     const chem = this.opts.chemistry!;
+    const visual = Boolean(this.opts.chemistryVisual && chem.lesson);
     const t0 = performance.now();
     let prep: ChemPrepared;
     try {
-      prep = await chem.prepare({ question: input.question, language: input.language }, signal);
+      prep = await chem.prepare({ question: input.question, language: input.language, ...(visual ? { visual: true } : {}) }, signal);
     } catch (err) {
       if (signal.aborted) throw signal.reason;
       if (err instanceof ChemistryUnavailable) {
@@ -321,7 +332,7 @@ export class ClaudeCliAnswerer implements AnswerProvider {
         lookup = look!;
         audit.lookup = lookup;
       }
-      prep = await chem.prepare({ question: input.question, language: input.language, query: lookup, calculation, route }, signal);
+      prep = await chem.prepare({ question: input.question, language: input.language, query: lookup, calculation, route, ...(visual ? { visual: true } : {}) }, signal);
       timings[`prepare${round + 2}Ms`] = Math.round(performance.now() - t);
       raw = await askClaude(prep);
     }
@@ -332,9 +343,42 @@ export class ClaudeCliAnswerer implements AnswerProvider {
     const passages = prep.passages ?? [];
     audit.sources = passages.map((p) => ({ title: p.title, page: p.page, score: p.score }));
     audit.sufficient = prep.sufficient;
+
+    // Visual lesson: Claude's JSON plan is checked by Python against the approved template; if it is unusable the
+    // question is answered normally (one more Claude round with the plain prompt).
+    let preValidated: { answer: string; cited: Array<{ title: string; page: number }>; warnings: string[] } | null = null;
+    if (prep.visual && chem.lesson) {
+      const v = prep.visual;
+      audit.visual = { template: v.template, match: v.match, matchScore: v.matchScore ?? null, videoId: v.video?.videoId ?? null, renderQueued: v.renderQueued ?? null };
+      Object.assign(timings, v.timings ?? {}); // conceptMs, libraryMs
+      const tl = performance.now();
+      try {
+        const r = await chem.lesson({ raw, template: v.template, level: v.level, question: input.question, passages, calculation, video: v.video ?? null }, signal);
+        timings.lessonMs = Math.round(performance.now() - tl);
+        if (r.lesson && r.segments?.length === r.lesson.steps.length) {
+          audit.visual.animationType = r.lesson.animationType;
+          audit.cited = (r.cited ?? []).map((c) => ({ title: c.title, page: c.page }));
+          audit.warnings = r.warnings ?? [];
+          this.opts.onChemistry?.(audit);
+          return { text: r.text, language: "en", lesson: r.lesson, segments: r.segments };
+        }
+        audit.visual.declined = true; // Claude judged the animation unsuitable and answered normally
+        preValidated = { answer: r.text, cited: (r.cited ?? []).map((c) => ({ title: c.title, page: c.page })), warnings: r.warnings ?? [] };
+      } catch (err) {
+        if (signal.aborted) throw signal.reason;
+        if (!(err instanceof LessonRejected) && !(err instanceof ChemistryUnavailable)) throw err;
+        audit.visual.rejected = err.message.slice(0, 200);
+        raw = await askClaude({ ...prep, system: prep.plainSystem ?? prep.system });
+      }
+    }
+
     let answer = raw;
     const tv = performance.now();
-    try {
+    if (preValidated) {
+      answer = preValidated.answer;
+      audit.cited = preValidated.cited;
+      audit.warnings = preValidated.warnings;
+    } else try {
       const v = await chem.validate(raw, passages, calculation, signal);
       answer = v.answer;
       audit.cited = v.cited.map((c) => ({ title: c.title, page: c.page }));

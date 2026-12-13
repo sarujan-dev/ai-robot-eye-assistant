@@ -42,9 +42,36 @@ export type ServerEvent = EventBase &
     | { type: "voice:transcribing" }
     | { type: "voice:thinking"; transcript: string; language: Language }
     | { type: "voice:generating-audio" }
-    | { type: "voice:completed"; audioUrl: string | null; answerText: string; language: Language }
+    | { type: "voice:completed"; audioUrl: string | null; answerText: string; language: Language; lesson?: Lesson }
     | { type: "voice:error"; code: string; message: string; retryable: boolean }
   );
+
+export type LessonTemplate = "electrolysis_water" | "acid_base_titration" | "covalent_bonding";
+
+/** A visual chemistry lesson from the server (checked there against an approved template; see docs/API.md). */
+export interface Lesson {
+  template: LessonTemplate;
+  templateVersion: number;
+  concept: string;
+  topic: string;
+  level: string;
+  title: string;
+  objective: string;
+  animationType: "svg" | "video";
+  /** "conceptual": a model of what happens; "lab": a simplified picture of a school practical. */
+  kind: "conceptual" | "lab";
+  params: Record<string, string>;
+  equations: string[];
+  safety: string;
+  summary?: string | null;
+  steps: Array<{ id: string; caption: string; narration: string }>;
+  sources: Array<{ title: string; page: number }>;
+  molecule?: { formula: string; name: string; bonds: number[] };
+  /** When each step's narration starts in the answer audio (ms); null if unknown. */
+  narrationStartsMs: number[] | null;
+  /** A verified video of the same steps, streamed from the laptop. */
+  video?: { url: string; cues: Array<{ step: string; startMs: number; endMs: number }>; durationMs?: number | null };
+}
 
 export interface AssistantError {
   code: string;

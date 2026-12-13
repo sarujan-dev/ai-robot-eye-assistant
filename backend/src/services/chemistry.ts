@@ -28,6 +28,21 @@ const Prepared = z.object({
   calcToolsAllowed: z.boolean().optional(),
   lookupAllowed: z.boolean().optional(),
   system: z.string().optional(),
+  /** Set when `system` asks for a visual lesson: the normal answer prompt, used if the lesson is unusable. */
+  plainSystem: z.string().nullable().optional(),
+  visual: z
+    .object({
+      template: z.string(),
+      concept: z.string(),
+      level: z.string(),
+      match: z.string().optional(),
+      matchScore: z.number().nullable().optional(),
+      video: z.object({ videoId: z.string() }).passthrough().nullable().optional(),
+      renderQueued: z.string().nullable().optional(),
+      timings: z.record(z.string(), z.number()).optional(),
+    })
+    .nullable()
+    .optional(),
   context: z.string().optional(),
   timings: z.record(z.string(), z.union([z.number(), z.boolean(), z.null()])).optional(),
 });
@@ -41,14 +56,54 @@ const Validated = z.object({
 });
 export type ChemValidated = z.infer<typeof Validated>;
 
+const Cue = z.object({ step: z.string().max(40), startMs: z.number().int().nonnegative(), endMs: z.number().int().nonnegative() });
+
+/** A checked visual lesson (see chemistry/visual_learning/lesson.py). Rendered by the tablet's approved templates. */
+export const LessonSchema = z.object({
+  template: z.enum(["electrolysis_water", "acid_base_titration", "covalent_bonding"]),
+  templateVersion: z.number().int(),
+  concept: z.string().max(60),
+  topic: z.string().max(60),
+  level: z.string().max(20),
+  question: z.string().max(300),
+  title: z.string().max(80),
+  objective: z.string().max(220),
+  animationType: z.enum(["svg", "video"]),
+  kind: z.enum(["conceptual", "lab"]),
+  params: z.record(z.string(), z.string().max(40)),
+  equations: z.array(z.string().max(80)).max(6),
+  safety: z.string().max(300),
+  summary: z.string().max(300).nullable().optional(),
+  steps: z.array(z.object({ id: z.string().max(40), caption: z.string().max(80), narration: z.string().max(700) })).min(1).max(12),
+  sources: z.array(z.object({ title: z.string().max(200), page: z.number().int() })).max(8),
+  molecule: z.object({ formula: z.string().max(10), name: z.string().max(40), bonds: z.array(z.number().int()).max(6) }).optional(),
+  video: z.object({ videoId: z.string().regex(/^chem_\d{3,6}$/), cues: z.array(Cue).max(12), durationMs: z.number().int().nullable().optional() }).optional(),
+});
+export type Lesson = z.infer<typeof LessonSchema>;
+
+const LessonResult = z.object({
+  lesson: LessonSchema.nullable(),
+  text: z.string(),
+  segments: z.array(z.string()).nullable().optional(),
+  cited: z.array(z.object({ title: z.string(), page: z.number(), chunkId: z.number() })).optional(),
+  warnings: z.array(z.string()).optional(),
+  ms: z.number().optional(),
+});
+export type ChemLessonResult = z.infer<typeof LessonResult>;
+
+/** The lesson Claude wrote was not usable (not JSON, wrong steps, ...): answer normally instead. */
+export class LessonRejected extends Error {}
+
 export type Calculation = Record<string, unknown>;
 
 export class ChemistryUnavailable extends Error {}
 
 export interface ChemistryClient {
-  prepare(input: { question: string; language: string; query?: string; calculation?: Calculation | null; route?: string }, signal: AbortSignal): Promise<ChemPrepared>;
+  prepare(input: { question: string; language: string; query?: string; calculation?: Calculation | null; route?: string; visual?: boolean }, signal: AbortSignal): Promise<ChemPrepared>;
   calculate(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Calculation>;
   validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal): Promise<ChemValidated>;
+  lesson?(input: { raw: string; template: string; level: string; question: string; passages: ChemPassage[]; calculation: Calculation | null; video: unknown }, signal: AbortSignal): Promise<ChemLessonResult>;
+  videoFile?(videoId: string, signal: AbortSignal): Promise<{ path: string; sizeBytes: number; mimeType: string } | null>;
 }
 
 export class HttpChemistryClient implements ChemistryClient {
@@ -57,19 +112,24 @@ export class HttpChemistryClient implements ChemistryClient {
     private readonly timeoutMs = 5_000,
   ) {}
 
-  private async post<T>(path: string, body: unknown, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
+  private async post<T>(path: string, body: unknown, schema: z.ZodType<T>, signal: AbortSignal, method = "POST"): Promise<T> {
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        method,
+        headers: method === "POST" ? { "content-type": "application/json" } : {},
+        body: method === "POST" ? JSON.stringify(body) : undefined,
         signal: AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]),
       });
     } catch (err) {
       if (signal.aborted) throw signal.reason;
       throw new ChemistryUnavailable(`chemistry service unreachable: ${(err as Error).name}`);
     }
+    if (res.status === 422 && path === "/chem/visual/lesson") {
+      const detail = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new LessonRejected(detail?.error?.message ?? "invalid lesson");
+    }
+    if (res.status === 404 && path.startsWith("/chem/visual/video/")) return null as T;
     if (!res.ok) throw new ChemistryUnavailable(`chemistry service answered ${res.status}`);
     const parsed = schema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new ChemistryUnavailable("chemistry service sent an unexpected response");
@@ -86,6 +146,16 @@ export class HttpChemistryClient implements ChemistryClient {
 
   validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal) {
     return this.post("/chem/validate", { answer, passages: passages.map((p) => ({ chunkId: p.chunkId, title: p.title, page: p.page })), calculation: calculation ?? null }, Validated, signal);
+  }
+
+  lesson(input: Parameters<NonNullable<ChemistryClient["lesson"]>>[0], signal: AbortSignal) {
+    const passages = input.passages.map((p) => ({ chunkId: p.chunkId, title: p.title, page: p.page }));
+    return this.post("/chem/visual/lesson", { ...input, passages }, LessonResult, signal);
+  }
+
+  videoFile(videoId: string, signal: AbortSignal) {
+    if (!/^chem_\d{3,6}$/.test(videoId)) return Promise.resolve(null);
+    return this.post(`/chem/visual/video/${videoId}`, null, z.object({ path: z.string(), sizeBytes: z.number(), mimeType: z.literal("video/mp4") }).nullable(), signal, "GET");
   }
 }
 
@@ -122,6 +192,7 @@ export interface ChemistryAudit {
   calculation?: { tool: unknown; ok: boolean; via: "question" | "claude" } | null;
   lookup?: string;
   warnings?: string[];
+  visual?: { template: string; match?: string; matchScore?: number | null; animationType?: string; videoId?: string | null; renderQueued?: string | null; rejected?: string; declined?: boolean } | null;
   timings: Record<string, unknown>;
   error?: string;
 }

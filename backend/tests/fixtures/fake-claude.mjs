@@ -47,6 +47,13 @@ process.stdin.on("end", () => {
   if (mode === "garbage") return void process.stdout.write("not json");
   if (mode === "crash") { process.stderr.write("boom"); process.exit(3); }
   if (mode === "markdown") return void out({ result: "## Answer\n- **Colombo** is the *commercial* capital.\n- See [docs](http://x)." });
+  // Visual lesson mode: a JSON lesson plan with the template's step ids (or a broken / declining reply).
+  if (input.includes("<chemistry_sources>") && system.includes("Visual lesson mode")) {
+    if (mode === "lessonbad") return void out({ result: "Electrolysis splits water into hydrogen and oxygen." });
+    if (mode === "lessondecline") return void out({ result: JSON.stringify({ visual: false, answer: "Brine gives chlorine at the anode [1]." }) });
+    const steps = [...system.split("Parameters")[0].matchAll(/^\s+- "(\w+)": /gm)].map((m) => m[1]);
+    return void out({ result: JSON.stringify({ visual: true, title: "Splitting water", objective: "See how water splits.", steps: steps.map((id) => ({ id, narration: `Now the ${id} step [1].` })) }) });
+  }
   // Chemistry answers: ask for a calculation or a re-search when allowed, answer from the sources otherwise.
   if (input.includes("<chemistry_sources>")) {
     if (mode === "chemloop") return void out({ result: 'CALC: {"tool": "molar_mass", "args": {"formula": "H2O"}}' });

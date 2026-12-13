@@ -62,13 +62,13 @@ export class AiServiceClient {
   }
 
   /** Returns WAV audio of `text` spoken in `language`, in the robot's voice (male/female) when given. */
-  async synthesize(text: string, language: Language, signal: AbortSignal, voice?: Voice): Promise<{ wav: Buffer; durationMs: number | null; synthMs: number | null }> {
+  async synthesize(text: string, language: Language, signal: AbortSignal, voice?: Voice, segments?: string[]): Promise<{ wav: Buffer; durationMs: number | null; synthMs: number | null; segmentStartsMs: number[] | null }> {
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/tts/synthesize`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(voice ? { text, language, voice } : { text, language }),
+        body: JSON.stringify({ text, language, ...(voice ? { voice } : {}), ...(segments?.length ? { segments } : {}) }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]),
       });
     } catch {
@@ -87,6 +87,8 @@ export class AiServiceClient {
       const n = Number(res.headers.get(h));
       return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
     };
-    return { wav, durationMs: num("x-audio-duration-ms"), synthMs: num("x-synth-ms") };
+    const starts = (res.headers.get("x-segment-starts-ms") ?? "").split(",").map((x) => Number(x));
+    const segmentStartsMs = segments?.length && starts.length === segments.length && starts.every((n) => Number.isInteger(n) && n >= 0) ? starts : null;
+    return { wav, durationMs: num("x-audio-duration-ms"), synthMs: num("x-synth-ms"), segmentStartsMs };
   }
 }

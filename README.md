@@ -40,6 +40,7 @@ certs/        local CA + HTTPS certificate (git-ignored; made by make-certs.sh)
 start.sh      one-command start (production, HTTPS)
 tablet.sh     add / list / rotate / disable tablets
 docs/         DEPLOYMENT, ARCHITECTURE, PIPELINE, API, HARDWARE, TROUBLESHOOTING, WEB_SEARCH, ANDROID_KIOSK
+chemistry/    chemistry knowledge base: documents, index, calculation tools, scripts (chemistry/README.md)
 ```
 
 ## Development
@@ -110,6 +111,8 @@ It uses Firefox's fake microphone, so recording and upload are real.
 | S | Web search for current / specific factual questions | ✅ done (docs/WEB_SEARCH.md) |
 | R | Orientation: tablets follow the way they are held (auto-rotate); laptops get a portrait / landscape button | ✅ done (docs/TROUBLESHOOTING.md) |
 | K | Android robot-device (kiosk) mode: installable fullscreen app, screen kept on, pinning / Lock Task guide | ✅ done (docs/ANDROID_KIOSK.md); ⚠️ install and pinning still to check on the tablets |
+| C | Chemistry knowledge base (local RAG): books on the laptop, FAISS search, Python calculation tools, Claude explains with sources | ✅ done (chemistry/README.md) |
+| V | Chemistry visual lessons: animations in place of the eyes for practical questions, synced to the spoken explanation; optional Manim videos | ✅ animations; Manim optional, not installed (chemistry/visual_learning/README.md) |
 
 ## Important notes
 

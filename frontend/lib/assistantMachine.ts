@@ -1,4 +1,5 @@
-import type { AssistantError, EyeState, Language, ServerEvent } from "@/types/assistant";
+import type { AssistantError, EyeState, Language, Lesson, ServerEvent } from "@/types/assistant";
+import { isLesson } from "./lesson";
 
 export interface AssistantModel {
   eye: EyeState;
@@ -11,6 +12,8 @@ export interface AssistantModel {
   answer: string | null;
   detectedLanguage: Language | null;
   audioUrl: string | null;
+  /** Visual chemistry lesson shown while the answer is spoken (replaces the eyes until it ends). */
+  lesson: Lesson | null;
   error: AssistantError | null;
   /** Soft, non-error hint, e.g. "didn't hear anything". */
   notice: string | null;
@@ -27,6 +30,7 @@ export const initialModel: AssistantModel = {
   answer: null,
   detectedLanguage: null,
   audioUrl: null,
+  lesson: null,
   error: null,
   notice: null,
   handsFree: false,
@@ -64,6 +68,11 @@ export function canStartRecording(eye: EyeState): boolean {
 
 export function isBusy(eye: EyeState): boolean {
   return IN_FLIGHT.has(eye);
+}
+
+/** CHEMISTRY_LEARNING: a visual lesson is on screen while its narration plays (the eyes come back after it). */
+export function isLearning(model: Pick<AssistantModel, "eye" | "lesson">): boolean {
+  return model.eye === "speaking" && model.lesson !== null;
 }
 
 /** Where a finished or abandoned interaction goes: back to waiting for "Hey Robot", or to tap-to-ask. */
@@ -137,9 +146,9 @@ export function assistantReducer(model: AssistantModel, action: AssistantAction)
           return { ...base, eye: "generating_audio", queuePosition: null };
         case "voice:completed":
           // Text-only answer (no voice output yet): done, nothing to play.
-          if (!e.audioUrl) return { ...base, eye: "completed", queuePosition: null, answer: e.answerText, detectedLanguage: e.language, audioUrl: null };
+          if (!e.audioUrl) return { ...base, eye: "completed", queuePosition: null, answer: e.answerText, detectedLanguage: e.language, audioUrl: null, lesson: null };
           // Stay in generating_audio until playback actually starts: never show a false SPEAKING state.
-          return { ...base, eye: "generating_audio", answer: e.answerText, detectedLanguage: e.language, audioUrl: e.audioUrl };
+          return { ...base, eye: "generating_audio", answer: e.answerText, detectedLanguage: e.language, audioUrl: e.audioUrl, lesson: isLesson(e.lesson) ? e.lesson : null };
         case "voice:error":
           return { ...base, eye: "error", error: { code: e.code, message: e.message, retryable: e.retryable } };
       }

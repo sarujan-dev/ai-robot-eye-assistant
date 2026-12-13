@@ -25,6 +25,7 @@ Implemented in Phase 3. The voice pipeline behind `/api/voice/submit` currently 
 | POST | `/api/voice/submit` | Bearer + `Idempotency-Key` | Multipart: `audio` (file), `language` (`auto`/`ta`/`en`/`si`). `202 {requestId, status, position, duplicate:false}`; repeating the same key returns `200` with the same `requestId`. |
 | GET | `/api/voice/status/:requestId` | Bearer (owner only) | Current status, transcript, answer, `audioUrl` when completed. Another session's ID returns `404`. |
 | GET | `/api/audio/:audioId?exp&sig` | signed URL | Response audio (supports Range). `404` if the URL is tampered with, expired or for another session. |
+| GET | `/api/chem/video/:videoId?sid&exp&sig` | signed URL | Verified chemistry lesson video (MP4, supports Range). Signed for one session; `404` if tampered with, expired, the session ended, or the video is not ready and verified. |
 | GET | `/api/system/status` | loopback only | Queue, active sessions, AI-service health, CPU and memory. `404` from the LAN. |
 
 ### Upload rules
@@ -52,7 +53,7 @@ Each socket joins room `session:<sessionId>`. Events are emitted only to that ro
 | `voice:transcribing` | — |
 | `voice:thinking` | `transcript`, `language` |
 | `voice:generating-audio` | — |
-| `voice:completed` | `audioUrl` (relative signed URL to a WAV file, or `null` when the answer is text only: voice output disabled or failed), `answerText`, `language` |
+| `voice:completed` | `audioUrl` (relative signed URL to a WAV file, or `null` when the answer is text only: voice output disabled or failed), `answerText`, `language`, and for practical chemistry questions an optional `lesson` (visual lesson: approved `template`, `title`, `steps` with captions and narration, `equations`, `safety`, `sources`, `narrationStartsMs` = where each step starts in the audio, and optionally `video` = `{ url, cues }` with a signed `/api/chem/video/:videoId` URL; see chemistry/visual_learning/README.md) |
 | `voice:error` | `code`, `message`, `retryable` |
 
 `clientKey` echoes the upload's `Idempotency-Key`. The tablet matches events by `clientKey`

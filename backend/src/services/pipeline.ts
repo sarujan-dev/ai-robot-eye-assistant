@@ -1,4 +1,5 @@
 import type { Gate } from "../queue/gate.js";
+import type { Lesson } from "./chemistry.js";
 import type { Language, LanguageChoice, Voice } from "./types.js";
 
 /** A failure the tablet may see. `message` must be safe to display. */
@@ -51,6 +52,8 @@ export interface PipelineResult {
   timings: { preprocessMs?: number; sttMs?: number; llmMs?: number; ttsMs?: number };
   /** Set when voice output failed and the answer was delivered as text only. */
   ttsError?: string;
+  /** Visual chemistry lesson; `narrationStartsMs[i]` is when step i's narration starts in the response audio. */
+  lesson?: Lesson & { narrationStartsMs: number[] | null };
 }
 
 /** Speech → answer → speech. */
@@ -74,12 +77,13 @@ export interface SpeechRecognizer {
 
 export interface AnswerProvider {
   /** Phase 5: Claude Code CLI adapter. */
-  answer(input: { sessionId: string; requestId: string; question: string; language: Language }, signal: AbortSignal): Promise<{ text: string; language: Language }>;
+  answer(input: { sessionId: string; requestId: string; question: string; language: Language }, signal: AbortSignal): Promise<{ text: string; language: Language; lesson?: Lesson; segments?: string[] }>;
 }
 
 export interface SpeechSynthesizer {
   /** Phase 6: TTS via the AI service. */
-  synthesize(input: { requestId: string; text: string; language: Language; voice?: Voice }, signal: AbortSignal): Promise<NonNullable<PipelineResult["responseAudio"]>>;
+  /** With `segments`, speaks them one after another in one file and reports where each starts. */
+  synthesize(input: { requestId: string; text: string; language: Language; voice?: Voice; segments?: string[] }, signal: AbortSignal): Promise<NonNullable<PipelineResult["responseAudio"]> & { segmentStartsMs?: number[] | null }>;
 }
 
 /** Stand-in for a stage that is not built yet: fails honestly, never fakes output. */
@@ -131,6 +135,7 @@ export class StagedPipeline implements VoicePipeline {
     await hooks.metrics({ llmMs });
 
     let audio: PipelineResult["responseAudio"] = null;
+    let starts: number[] | null = null;
     let ttsMs: number | undefined;
     let ttsError: string | undefined;
     if (this.tts) {
@@ -138,7 +143,11 @@ export class StagedPipeline implements VoicePipeline {
       const ttsStart = Date.now();
       try {
         const tts = this.tts;
-        audio = await gated(this.gates.tts, signal, () => tts.synthesize({ requestId: input.requestId, text: answer.text, language: answer.language, voice: input.voice }, signal));
+        const segments = answer.lesson ? answer.segments : undefined;
+        const out = await gated(this.gates.tts, signal, () => tts.synthesize({ requestId: input.requestId, text: answer.text, language: answer.language, voice: input.voice, ...(segments ? { segments } : {}) }, signal));
+        const { segmentStartsMs, ...file } = out;
+        audio = file;
+        if (segments && segmentStartsMs?.length === segments.length) starts = segmentStartsMs;
       } catch (err) {
         if (signal.aborted) throw signal.reason;
         // The answer is still worth showing: deliver it as text rather than failing the whole request.
@@ -156,6 +165,8 @@ export class StagedPipeline implements VoicePipeline {
       responseAudio: audio,
       timings: { preprocessMs: t.preprocessMs, sttMs: t.sttMs, llmMs, ttsMs },
       ...(ttsError ? { ttsError } : {}),
+      // Without step timings (no voice output) the tablet still shows the lesson, stepping by itself.
+      ...(answer.lesson ? { lesson: { ...answer.lesson, narrationStartsMs: starts } } : {}),
     };
   }
 }
@@ -179,13 +190,13 @@ export class AiServiceRecognizer implements SpeechRecognizer {
 /** Voice output through the local Python AI service (Piper); the audio is stored for signed playback URLs. */
 export class AiServiceSynthesizer implements SpeechSynthesizer {
   constructor(
-    private readonly client: { synthesize: (text: string, language: Language, signal: AbortSignal, voice?: Voice) => Promise<{ wav: Buffer; durationMs: number | null }> },
+    private readonly client: { synthesize: (text: string, language: Language, signal: AbortSignal, voice?: Voice, segments?: string[]) => Promise<{ wav: Buffer; durationMs: number | null; segmentStartsMs?: number[] | null }> },
     private readonly store: { save: (data: Buffer, ext: string) => Promise<string> },
   ) {}
 
-  async synthesize(input: { requestId: string; text: string; language: Language; voice?: Voice }, signal: AbortSignal) {
-    const { wav, durationMs } = await this.client.synthesize(input.text, input.language, signal, input.voice);
+  async synthesize(input: { requestId: string; text: string; language: Language; voice?: Voice; segments?: string[] }, signal: AbortSignal) {
+    const { wav, durationMs, segmentStartsMs } = await this.client.synthesize(input.text, input.language, signal, input.voice, input.segments);
     const storagePath = await this.store.save(wav, ".wav");
-    return { storagePath, mimeType: "audio/wav", sizeBytes: wav.length, durationMs };
+    return { storagePath, mimeType: "audio/wav", sizeBytes: wav.length, durationMs, segmentStartsMs: segmentStartsMs ?? null };
   }
 }

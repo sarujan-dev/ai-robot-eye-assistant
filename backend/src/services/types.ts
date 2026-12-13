@@ -1,3 +1,5 @@
+import type { Lesson } from "./chemistry.js";
+
 export type Language = "ta" | "en" | "si";
 export type LanguageChoice = Language | "auto";
 export const LANGUAGE_CHOICES = ["auto", "ta", "en", "si"] as const;
@@ -31,8 +33,14 @@ export type VoiceEvent =
   | { type: "voice:transcribing" }
   | { type: "voice:thinking"; transcript: string; language: Language }
   | { type: "voice:generating-audio" }
-  | { type: "voice:completed"; audioUrl: string | null; answerText: string; language: Language }
+  | { type: "voice:completed"; audioUrl: string | null; answerText: string; language: Language; lesson?: TabletLesson }
   | { type: "voice:error"; code: string; message: string; retryable: boolean };
+
+/** A visual lesson as sent to the tablet: video (if any) as a signed URL, never a file path. */
+export type TabletLesson = Omit<Lesson, "video"> & {
+  narrationStartsMs: number[] | null;
+  video?: { url: string; cues: Array<{ step: string; startMs: number; endMs: number }>; durationMs?: number | null };
+};
 
 export interface EventTarget {
   requestId: string;

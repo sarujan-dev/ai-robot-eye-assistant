@@ -6,8 +6,8 @@ import type { Notifier } from "../sockets/notifier.js";
 import { sniffAudio, type AudioStore } from "./audioStore.js";
 import type { ConversationService } from "./conversationService.js";
 import type { UrlSigner } from "./crypto.js";
-import { PipelineError, type VoicePipeline } from "./pipeline.js";
-import { TERMINAL_STATUSES, type EventTarget, type LanguageChoice, type RequestStatus, type SessionContext, type Voice } from "./types.js";
+import { PipelineError, type PipelineResult, type VoicePipeline } from "./pipeline.js";
+import { TERMINAL_STATUSES, type EventTarget, type LanguageChoice, type RequestStatus, type SessionContext, type TabletLesson, type Voice } from "./types.js";
 import type { Logger } from "pino";
 
 export interface VoiceServiceOptions {
@@ -128,6 +128,15 @@ export class VoiceService {
     };
   }
 
+  /** Lesson for the tablet: the video becomes a short-lived URL signed for this session only. */
+  tabletLesson(lesson: NonNullable<PipelineResult["lesson"]>, sessionId: string): TabletLesson {
+    const { video, ...rest } = lesson;
+    if (!video) return rest;
+    const exp = Math.floor(Date.now() / 1000) + this.opts.audioUrlTtlSeconds;
+    const sig = this.signer.sign(`video:${video.videoId}`, sessionId, exp);
+    return { ...rest, video: { url: `/api/chem/video/${video.videoId}?sid=${encodeURIComponent(sessionId)}&exp=${exp}&sig=${sig}`, cues: video.cues, durationMs: video.durationMs ?? null } };
+  }
+
   audioUrl(audioId: string, sessionId: string): string {
     const exp = Math.floor(Date.now() / 1000) + this.opts.audioUrlTtlSeconds;
     return `/api/audio/${audioId}?exp=${exp}&sig=${this.signer.sign(audioId, sessionId, exp)}`;
@@ -211,7 +220,9 @@ export class VoiceService {
         audioUrl: audio ? this.audioUrl(audio.id, t.sessionId) : null,
         answerText: result.answerText,
         language: result.answerLanguage,
+        ...(result.lesson ? { lesson: this.tabletLesson(result.lesson, t.sessionId) } : {}),
       });
+      if (result.lesson) this.log.info({ requestId: req.id, tabletId: t.tabletId, template: result.lesson.template, animationType: result.lesson.animationType, video: result.lesson.video?.videoId ?? null, stepTimings: Boolean(result.lesson.narrationStartsMs) }, "visual lesson sent");
       if (result.ttsError) this.log.warn({ requestId: req.id, tabletId: t.tabletId, code: result.ttsError }, "voice output failed; answer sent as text only");
       this.log.info({ requestId: req.id, tabletId: t.tabletId, totalMs: Date.now() - started }, "voice request completed");
     } finally {

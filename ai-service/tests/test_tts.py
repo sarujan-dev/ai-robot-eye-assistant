@@ -89,3 +89,45 @@ def test_male_and_female_tamil_voices_differ() -> None:
     if get_settings().piper_gender_voices[("en", "female")][0].is_file():
         assert en_health == {"male": "en_US-joe-medium", "female": "en_US-ljspeech-medium"}
         assert en_male.status_code == en_female.status_code == 200 and en_male.content != en_female.content
+
+
+def _wav(ms: int, rate: int = 22050) -> bytes:
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"\x01\x00" * int(rate * ms / 1000))
+    return buf.getvalue()
+
+
+def test_join_wavs_reports_segment_starts() -> None:
+    import io
+    import wave
+
+    from main import join_wavs
+
+    data, starts, duration = join_wavs([_wav(1000), _wav(500), _wav(2000)], gap_ms=350)
+    assert starts == [0, 1350, 2200] and duration == 4200
+    with wave.open(io.BytesIO(data)) as r:
+        assert abs(r.getnframes() / r.getframerate() * 1000 - 4200) < 2
+    with pytest.raises(ValueError):
+        join_wavs([_wav(100), _wav(100, rate=16000)], gap_ms=0)
+
+
+def test_synthesize_segments_validation() -> None:
+    with unloaded() as c:
+        assert c.post("/tts/synthesize", json={"segments": ["x" * 700, "y" * 600], "language": "en"}).status_code == 422
+        assert c.post("/tts/synthesize", json={"segments": [], "language": "en"}).status_code == 422
+
+
+@pytest.mark.skipif(not voices_present, reason="Piper voices not downloaded")
+def test_real_voice_segments_in_one_file() -> None:
+    with TestClient(create_app()) as c:
+        res = c.post("/tts/synthesize", json={"segments": ["First, the battery is off.", "Now electricity flows.", "Bubbles form."], "language": "en", "voice": "female"})
+    assert res.status_code == 200
+    starts = [int(x) for x in res.headers["x-segment-starts-ms"].split(",")]
+    assert len(starts) == 3 and starts[0] == 0 and starts[0] < starts[1] < starts[2] < int(res.headers["x-audio-duration-ms"])

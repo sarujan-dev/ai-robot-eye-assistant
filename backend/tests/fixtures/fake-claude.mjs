@@ -47,6 +47,22 @@ process.stdin.on("end", () => {
   if (mode === "garbage") return void process.stdout.write("not json");
   if (mode === "crash") { process.stderr.write("boom"); process.exit(3); }
   if (mode === "markdown") return void out({ result: "## Answer\n- **Colombo** is the *commercial* capital.\n- See [docs](http://x)." });
+  // Visual lesson mode: a JSON lesson plan with the template's step ids (or a broken / declining reply).
+  if (input.includes("<chemistry_sources>") && system.includes("Visual lesson mode")) {
+    if (mode === "lessonbad") return void out({ result: "Electrolysis splits water into hydrogen and oxygen." });
+    if (mode === "lessondecline") return void out({ result: JSON.stringify({ visual: false, answer: "Brine gives chlorine at the anode [1]." }) });
+    const steps = [...system.split("Parameters")[0].matchAll(/^\s+- "(\w+)": /gm)].map((m) => m[1]);
+    return void out({ result: JSON.stringify({ visual: true, title: "Splitting water", objective: "See how water splits.", steps: steps.map((id) => ({ id, narration: `Now the ${id} step [1].` })) }) });
+  }
+  // Chemistry answers: ask for a calculation or a re-search when allowed, answer from the sources otherwise.
+  if (input.includes("<chemistry_sources>")) {
+    if (mode === "chemloop") return void out({ result: 'CALC: {"tool": "molar_mass", "args": {"formula": "H2O"}}' });
+    if (mode === "chemcalc" && system.includes("CALC:") && !input.includes("<calculation>")) return void out({ result: 'CALC: {"tool": "moles_from_mass", "args": {"formula": "H2O", "mass": 36}}' });
+    if (mode === "chemlookup" && system.includes("LOOKUP:")) return void out({ result: "LOOKUP: definition of an atom" });
+    if (input.includes("<calculation>")) return void out({ result: "36 grams of water is 2.0 moles of water [1]." });
+    const history = /history of ([\w-]+)/.exec(input)?.[1] ?? "none";
+    return void out({ result: `An atom is the smallest particle of an element [1]. History: ${history}. Invented [9].` });
+  }
   // Search-aware answers: ask for a search when allowed, answer from results when given.
   if (input.includes("<search_results>")) {
     if (mode === "searchagain" && system.includes("different short English query")) return void out({ result: "SEARCH: second query" });

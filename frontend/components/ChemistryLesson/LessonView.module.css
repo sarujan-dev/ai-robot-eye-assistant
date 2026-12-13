@@ -1,0 +1,76 @@
+/* Chemistry lesson: same dark theme and robot accent colours (--r-accent, --r-glow, --r-text) as the eyes. */
+.lesson { display: flex; height: 100%; width: 100%; max-width: 980px; flex-direction: column; gap: clamp(4px, 1.2cqh, 12px); min-height: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.title { font-family: var(--font-headline, inherit); font-size: clamp(18px, 3.2cqmin, 28px); font-weight: 600; color: var(--color-on-surface, #e6e1e5); }
+.badge { border: 1px solid color-mix(in srgb, var(--r-accent) 50%, transparent); border-radius: 999px; padding: 2px 12px; font-size: 12px; letter-spacing: 0.5px; color: var(--r-text); white-space: nowrap; }
+.stage { position: relative; flex: 1 1 auto; min-height: 120px; border-radius: 24px; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--r-accent) 10%, #0b0f14) 0%, #07090c 75%); border: 1px solid color-mix(in srgb, var(--r-accent) 30%, transparent); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.svg, .video { width: 100%; height: 100%; max-height: 100%; object-fit: contain; }
+.captionRow { display: flex; align-items: baseline; gap: 10px; justify-content: center; text-align: center; }
+.stepNo { font-size: 12px; letter-spacing: 0.5px; color: var(--r-text); white-space: nowrap; }
+.caption { font-size: clamp(15px, 2.6cqmin, 20px); color: var(--color-on-surface, #e6e1e5); }
+.dots { display: flex; justify-content: center; gap: 8px; }
+.dotOn, .dotOff { width: 22px; height: 5px; border-radius: 3px; transition: background 0.4s ease; }
+.dotOn { background: var(--r-glow); }
+.dotOff { background: color-mix(in srgb, var(--r-accent) 25%, transparent); }
+.equations { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; animation: fadeIn 0.6s ease both; }
+.equation { border-radius: 999px; padding: 4px 14px; background: color-mix(in srgb, var(--r-accent) 18%, transparent); color: var(--r-text); font-size: clamp(14px, 2.2cqmin, 18px); }
+.safety { text-align: center; font-size: 12px; color: #f8d48a; }
+.source { text-align: center; font-size: 11px; color: var(--color-on-surface-variant, #a8a3ad); }
+
+/* SVG parts */
+.glass { fill: none; stroke: #b9c6d3; stroke-width: 3; stroke-linejoin: round; }
+.water { fill: rgba(64, 156, 255, 0.28); }
+.electrode { fill: #8d99a6; stroke: #cfd8e3; stroke-width: 1.5; }
+.wire { fill: none; stroke: #6b7785; stroke-width: 3; transition: stroke 0.6s ease; }
+.live { stroke: var(--r-glow); filter: drop-shadow(0 0 4px var(--r-glow)); }
+.batteryNeg, .batteryPos { fill: #e6e1e5; }
+.electron { fill: #ffe66d; }
+.electrons { animation: fadeIn 0.6s ease both; }
+.small { fill: #e6e1e5; font-size: 22px; font-weight: 600; }
+.tiny { fill: #a8b3bf; font-size: 13px; }
+.label { fill: #dfe7ef; font-size: 15px; }
+.labelText { fill: #dfe7ef; }
+.gasLabel { fill: #ffffff; font-weight: 600; animation: fadeIn 0.6s ease both; }
+.bubble { fill: rgba(255, 255, 255, 0.75); animation: rise 1.6s linear infinite; }
+.tube { fill: rgba(255, 255, 255, 0.04); stroke: #c9d6e2; stroke-width: 2; animation: fadeIn 0.6s ease both; }
+.gas { fill: rgba(255, 255, 255, 0.35); }
+.grow { transform-box: fill-box; transform-origin: top; animation: grow 2.2s ease both; }
+.eqBox { fill: rgba(7, 9, 12, 0.85); stroke: var(--r-glow); stroke-width: 1.5; }
+.eqText { fill: #ffffff; font-weight: 600; }
+.stand { fill: #5d6774; }
+.tick { stroke: #c9d6e2; stroke-width: 1.5; }
+.alkali { fill: rgba(150, 200, 255, 0.55); }
+.drop { animation: drop 0.9s ease-in infinite; }
+.flaskLiquid { stroke: none; }
+.swirl { transform-box: fill-box; transform-origin: 50% 100%; animation: swirl 1.6s ease-in-out infinite; }
+.marker { fill: #ffffff; }
+.inset { fill: rgba(7, 9, 12, 0.9); stroke: var(--r-glow); stroke-width: 2; }
+.ionH { fill: #e5413a; }
+.ionOH { fill: #4a7bd1; }
+.ionText { fill: #ffffff; font-size: 13px; font-weight: 600; }
+.ionLeft { animation: ionLeft 2.4s ease-in-out infinite; }
+.ionRight { animation: ionRight 2.4s ease-in-out infinite; }
+.late { animation: blinkIn 2.4s ease-in-out infinite; }
+.fadeIn { animation: fadeIn 0.7s ease both; }
+.move { transition: transform 1.2s cubic-bezier(0.2, 0, 0, 1), opacity 0.8s ease; }
+.shell { fill: none; stroke: var(--r-accent); stroke-width: 1.5; stroke-dasharray: 4 4; transition: opacity 0.8s ease; }
+.atomA { fill: color-mix(in srgb, var(--r-accent) 55%, #10151c); stroke: var(--r-glow); stroke-width: 2; }
+.atomB { fill: #2a3340; stroke: #c9d6e2; stroke-width: 2; }
+.atomText { fill: #ffffff; font-size: 20px; font-weight: 700; }
+.dot { fill: var(--r-glow); }
+.cross { stroke: #ffffff; stroke-width: 2.2; stroke-linecap: round; }
+.bond { stroke: #ffffff; stroke-width: 4; stroke-linecap: round; transition: opacity 0.8s ease; }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { transform: translateY(0); opacity: 0.9; } to { transform: translateY(-118px); opacity: 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes drop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(52px); opacity: 0; } }
+@keyframes swirl { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes ionLeft { 0% { transform: translateX(0); } 45%, 100% { transform: translateX(30px); } }
+@keyframes ionRight { 0% { transform: translateX(0); } 45%, 100% { transform: translateX(-30px); } }
+@keyframes blinkIn { 0%, 45% { opacity: 0; } 60%, 100% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble, .drop, .swirl, .ionLeft, .ionRight, .late, .grow { animation: none; }
+  .move { transition: none; }
+}

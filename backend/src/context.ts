@@ -10,6 +10,7 @@ import { Gate } from "./queue/gate.js";
 import { AiServiceClient } from "./services/aiServiceClient.js";
 import { GreetingService } from "./services/greetingService.js";
 import { ClaudeCliAnswerer } from "./services/claudeCliAnswerer.js";
+import { HttpChemistryClient } from "./services/chemistry.js";
 import { ClaudeCliSearchProvider, TavilyProvider, WebSearchService } from "./services/webSearch.js";
 import { AiServiceRecognizer, AiServiceSynthesizer, NotReadyStage, StagedPipeline, type VoicePipeline } from "./services/pipeline.js";
 import { SessionService } from "./services/sessionService.js";
@@ -29,6 +30,8 @@ export interface AppContext {
   voice: VoiceService;
   cleanup: CleanupService;
   signer: UrlSigner;
+  /** Chemistry module client (undefined when CHEMISTRY_ENABLED=off). */
+  chemistry?: HttpChemistryClient;
   notifier: Notifier;
   greetings: GreetingService;
   startedAt: Date;
@@ -47,6 +50,7 @@ export async function createContext(
   const signer = new UrlSigner(env.AUDIO_URL_SECRET ?? randomToken(32));
   const conversations = new ConversationService(db);
   const aiService = new AiServiceClient(env.AI_SERVICE_URL);
+  const chemistry = env.CHEMISTRY_ENABLED === "on" ? new HttpChemistryClient(env.AI_SERVICE_URL, env.CHEMISTRY_TIMEOUT_MS) : undefined;
   let answerer: ClaudeCliAnswerer | NotReadyStage = new NotReadyStage("Answering");
   if (env.CLAUDE_ENABLED === "on") {
     const cli = new ClaudeCliAnswerer({
@@ -59,6 +63,9 @@ export async function createContext(
       search: createWebSearch(env),
       // Sources behind each answer are kept in the server log, so answers can be audited.
       onSearch: (audit) => log.info({ search: audit }, audit.error ? "web search failed" : "web search"),
+      chemistry,
+      chemistryVisual: env.CHEMISTRY_VISUAL_ENABLED === "on",
+      onChemistry: (audit) => log.info({ chemistry: audit }, audit.error ? "chemistry module unavailable" : "chemistry answer"),
     });
     await cli.init();
     answerer = cli;
@@ -96,6 +103,7 @@ export async function createContext(
     voice,
     cleanup: new CleanupService(db, store, log),
     signer,
+    chemistry,
     notifier,
     greetings: new GreetingService(env.TTS_ENABLED === "on" ? (text, lang, signal, voice) => aiService.synthesize(text, lang, signal, voice) : null, log),
     startedAt: new Date(),

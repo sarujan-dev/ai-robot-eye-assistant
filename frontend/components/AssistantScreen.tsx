@@ -6,7 +6,7 @@ import { useAssistant } from "@/hooks/useAssistant";
 import { useKiosk } from "@/hooks/useKiosk";
 import { useOrientation } from "@/hooks/useOrientation";
 import { useRobotChoice } from "@/hooks/useRobotChoice";
-import { isBusy } from "@/lib/assistantMachine";
+import { isBusy, isLearning } from "@/lib/assistantMachine";
 import { dictionaries, withWake } from "@/lib/i18n";
 import { ROBOT_VOICE } from "@/lib/robot";
 import type { EyeState, Language, TransportStatus } from "@/types/assistant";
@@ -18,6 +18,7 @@ import {
   SpinnerIcon,
   VolumeUpIcon,
 } from "./Icons";
+import { LessonView } from "./ChemistryLesson/LessonView";
 import { LanguageSelector } from "./LanguageSelector/LanguageSelector";
 import { PairingPanel } from "./Pairing/PairingPanel";
 import { RobotEyes } from "./RobotEyes/RobotEyes";
@@ -32,6 +33,14 @@ const DevPanel =
   process.env.NODE_ENV === "development"
     ? dynamic(() => import("./DevPanel/DevPanel"), { ssr: false })
     : null;
+
+/** Lessons are always in English (chemistry answers are), so their few labels are too. */
+const LESSON_LABELS = {
+  model: "Model of what happens",
+  practical: "Simplified school practical",
+  step: (n: number, of: number) => `Step ${n} of ${of}`,
+  source: "Source",
+};
 
 /** "REC 00:04" while recording (Stitch listening state). */
 function RecTimer() {
@@ -128,6 +137,7 @@ export function AssistantScreen() {
     language,
     setLanguage,
     levelRef,
+    lessonPlayback,
     actions,
     devDispatch,
   } = useAssistant({
@@ -205,6 +215,8 @@ export function AssistantScreen() {
   // laptops the rotate button lays the page out in a portrait or landscape frame (no CSS rotation). Sizes inside use the frame's own units (cqw/cqh). The same elements stay mounted in both
   // layouts, so recording and playback carry on during a switch.
   const portrait = orientation === "portrait";
+  // CHEMISTRY_LEARNING: a visual lesson replaces the eyes while its narration plays; the eyes return after it.
+  const learning = isLearning(model);
 
   return (
     <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-background">
@@ -289,8 +301,18 @@ export function AssistantScreen() {
         </header>
 
         {/* The robot: only two eyes, with the microphone below them in place of a mouth. */}
-        <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(12px,5cqh,48px)]">
-          {/* Full size when there is room; shrinks (keeping its shape) when the frame is short, so nothing overlaps. */}
+        <section className={`flex min-h-0 flex-1 flex-col items-center justify-center ${learning ? "gap-[clamp(8px,2cqh,16px)]" : "gap-[clamp(12px,5cqh,48px)]"}`}>
+          {learning && model.lesson ? (
+            <div lang="en" className="flex min-h-0 w-full flex-1 justify-center">
+              <LessonView
+                lesson={model.lesson}
+                position={lessonPlayback.position}
+                finishRef={lessonPlayback.finishRef}
+                labels={LESSON_LABELS}
+              />
+            </div>
+          ) : (
+          /* Full size when there is room; shrinks (keeping its shape) when the frame is short, so nothing overlaps. */
           <div
             className={`min-h-16 shrink ${
               portrait
@@ -305,6 +327,7 @@ export function AssistantScreen() {
               label={`${name}: ${stateLabel}`}
             />
           </div>
+          )}
           {manual ? (
             <VoiceControls
               eye={eye}
@@ -336,7 +359,7 @@ export function AssistantScreen() {
         </section>
 
         <StatusDisplay
-          model={model}
+          model={learning ? { ...model, answer: null } : model}
           uiLanguage={uiLanguage}
           canReplay={Boolean(model.audioUrl)}
           onStop={actions.stopListening}

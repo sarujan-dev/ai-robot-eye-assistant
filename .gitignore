@@ -24,6 +24,7 @@ models/
 storage/audio/*
 storage/tmp/
 storage/eval/
+storage/stt-test-recordings/
 !storage/audio/.gitkeep
 *.db
 *.db-journal

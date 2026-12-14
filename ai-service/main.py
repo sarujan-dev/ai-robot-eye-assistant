@@ -3,7 +3,10 @@
 Only the Node backend talks to this service. It binds to 127.0.0.1 by default.
 """
 
+import json
 import logging
+import shutil
+import time
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -46,7 +49,27 @@ def build_stt(s: Settings) -> FasterWhisperSTT:
         beam_size=s.whisper_beam_size,
         confidence_threshold=s.language_confidence_threshold,
         fallback_language=s.fallback_language,
+        hotwords={"en": s.whisper_hotwords_en, "ta": s.whisper_hotwords_ta, "si": s.whisper_hotwords_si},
     )
+
+
+log = logging.getLogger("ai-service")
+
+
+def keep_recording(wav: Path, hint: str, text: str | None, language: str | None) -> None:
+    """Testing only (AI_KEEP_RECORDINGS_DIR set, with the user's consent): keep the recording and what Whisper
+    heard, to measure accuracy on the user's own voice. Off by default; never sent anywhere."""
+    folder = get_settings().keep_recordings_dir
+    if not folder:
+        return
+    try:
+        folder = get_settings().resolve(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        stem = time.strftime("%Y%m%d-%H%M%S") + f"-{int(time.time() * 1000) % 1000:03d}"
+        shutil.copyfile(wav, folder / f"{stem}.wav")
+        (folder / f"{stem}.json").write_text(json.dumps({"hint": hint, "heard": text, "language": language}, ensure_ascii=False), encoding="utf-8")
+    except OSError as exc:
+        log.warning("could not keep recording: %s", exc)
 
 
 def join_wavs(wavs: list[bytes], gap_ms: int) -> tuple[bytes, list[int], int]:
@@ -192,7 +215,9 @@ def create_app(settings: Settings | None = None, *, load_models: bool = True) ->
             return error(422, exc.code, exc.message)
         try:
             result = stt.transcribe(prepared.wav_path, None if language == "auto" else language)
+            keep_recording(prepared.wav_path, language, result.text, result.language)
         except STTError as exc:
+            keep_recording(prepared.wav_path, language, None, None)
             return error(422 if exc.code == "no_speech" else 503, exc.code, exc.message)
         finally:
             prepared.cleanup()

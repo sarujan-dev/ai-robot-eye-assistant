@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.audio.processor import AudioProcessor  # noqa: E402
 from app.config.settings import get_settings  # noqa: E402
 from app.stt.faster_whisper_stt import FasterWhisperSTT  # noqa: E402
+from app.stt.hotwords import HOTWORDS  # noqa: E402
 
 EVAL = Path(__file__).resolve().parents[2] / "storage" / "eval"
 
@@ -60,6 +61,9 @@ def main() -> None:
     ap.add_argument("--beam", type=int, default=1)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--hotwords", action="store_true", help="give Whisper the suggested names (app/stt/hotwords.py)")
+    ap.add_argument("--eval", default=str(EVAL), help="folder with manifest.json (default storage/eval)")
+    ap.add_argument("--hinted-only", action="store_true", help="skip the auto-language pass (faster)")
     args = ap.parse_args()
 
     s = get_settings()
@@ -67,7 +71,9 @@ def main() -> None:
     stt = FasterWhisperSTT(
         model_dir, device="cpu", compute_type="int8", cpu_threads=args.threads, beam_size=args.beam,
         confidence_threshold=s.language_confidence_threshold, fallback_language=s.fallback_language,
+        hotwords=HOTWORDS if args.hotwords else None,
     )
+    eval_dir = Path(args.eval)
     t0 = time.perf_counter()
     stt.load()
     if not stt.is_ready():
@@ -75,17 +81,17 @@ def main() -> None:
     load_ms = int((time.perf_counter() - t0) * 1000)
 
     proc = AudioProcessor(s.resolve(s.work_dir), s.max_audio_seconds)
-    manifest = json.loads((EVAL / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((eval_dir / "manifest.json").read_text(encoding="utf-8"))
 
-    warm = proc.prepare((EVAL / manifest[0]["file"]).read_bytes())
+    warm = proc.prepare((eval_dir / manifest[0]["file"]).read_bytes())
     stt.transcribe(warm.wav_path, None)
     warm.cleanup()
 
     rows = []
     for i, item in enumerate(manifest, 1):
-        data = (EVAL / item["file"]).read_bytes()
+        data = (eval_dir / item["file"]).read_bytes()
         row: dict[str, object] = {"lang": item["lang"], "file": item["file"], "reference": item["reference"]}
-        for mode, hint in (("auto", None), ("hinted", item["lang"])):
+        for mode, hint in ((("hinted", item["lang"]),) if args.hinted_only else (("auto", None), ("hinted", item["lang"]))):
             prepared = proc.prepare(data)
             try:
                 r = stt.transcribe(prepared.wav_path, hint)
@@ -101,13 +107,15 @@ def main() -> None:
                 row[mode] = {"error": f"{type(exc).__name__}: {exc}", "cer": 1.0, "wer": 1.0, "totalMs": 0}
             finally:
                 prepared.cleanup()
+        if args.hinted_only:
+            row["auto"] = row["hinted"]  # one pass: the "auto" columns repeat the hinted result
         rows.append(row)
         a = row["auto"]
         print(f"[{i:2}/{len(manifest)}] {item['lang']} {row.get('durationS', 0):5.1f}s  auto={a.get('language', '?')}"  # type: ignore[union-attr]
               f"({a.get('confidence', 0):.2f}) cer={a['cer']:.2f}  {a['totalMs']} ms", flush=True)  # type: ignore[index]
 
-    summary: dict[str, object] = {"model": args.model, "beam": args.beam, "threads": args.threads, "loadMs": load_ms, "languages": {}}
-    print(f"\nwhisper-{args.model} int8 CPU, beam={args.beam}, threads={args.threads}, load {load_ms} ms\n")
+    summary: dict[str, object] = {"hotwords": args.hotwords, "eval": str(eval_dir), "model": args.model, "beam": args.beam, "threads": args.threads, "loadMs": load_ms, "languages": {}}
+    print(f"\nwhisper-{args.model} int8 CPU, beam={args.beam}, threads={args.threads}, hotwords={args.hotwords}, load {load_ms} ms\n")
     print(f"{'lang':4} {'n':>2} {'audio s':>8} {'lang ok':>8} {'fallback':>8} {'CER auto':>8} {'CER hint':>8} {'WER hint':>8} "
           f"{'mean ms':>8} {'p95 ms':>7} {'RTF':>5}")
     for lang in ("ta", "en", "si"):

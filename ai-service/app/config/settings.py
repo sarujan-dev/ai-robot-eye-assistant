@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     whisper_workers: int = 2
     #: 1 = greedy decoding (fastest on CPU); 5 = Whisper's default beam search (slower, sometimes more accurate).
     whisper_beam_size: int = 1
+    #: Words Whisper should expect (place names, topics), per language. Given to Whisper as "hotwords": it makes
+    #: these spellings more likely without forcing them. Empty = off (suggested lists: app/stt/hotwords.py).
+    whisper_hotwords_en: str = ""
+    whisper_hotwords_ta: str = ""
+    whisper_hotwords_si: str = ""
+    #: Testing only: when set, every recording and its transcript is copied here (for measuring accuracy on the
+    #: user's own voice, with consent). Leave empty in normal use.
+    keep_recordings_dir: Path | None = None
     language_confidence_threshold: float = 0.6
     fallback_language: Language = "en"
 

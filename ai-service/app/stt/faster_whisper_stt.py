@@ -31,7 +31,10 @@ class FasterWhisperSTT:
         fallback_language: Language,
         workers: int = 1,
         reuse_encoder: bool = True,
+        hotwords: dict[str, str] | None = None,
     ) -> None:
+        #: Per language: words to expect (place names, topics), passed to Whisper as hotwords.
+        self.hotwords = {k: v for k, v in (hotwords or {}).items() if v and v.strip()}
         self.model_dir = model_dir
         self.device = device
         self.compute_type = compute_type
@@ -119,6 +122,16 @@ class FasterWhisperSTT:
         results = model.model.detect_language(encoded)[0]
         return {token[2:-2]: float(p) for token, p in results}
 
+    def _hotword_tokens(self, language: str) -> int:
+        """Prompt length taken by this language's hotwords (plus Whisper's own prompt tokens), counted once."""
+        words = self.hotwords.get(language)
+        if not words or self._model is None:
+            return 0
+        cache = self.__dict__.setdefault("_hot_len", {})
+        if language not in cache:
+            cache[language] = len(self._model.hf_tokenizer.encode(" " + words.strip()).ids) + 8
+        return cache[language]
+
     def is_ready(self) -> bool:
         return self._model is not None
 
@@ -156,10 +169,22 @@ class FasterWhisperSTT:
                 temperature=[0.0, 0.4],
                 # Bound the output by the audio length, so a repetition loop cannot run on.
                 # Tamil and Sinhala need many tokens per word, so the allowance is generous.
-                max_new_tokens=min(440, int(duration * MAX_TOKENS_PER_SECOND) + 24),
+                # Hotwords go into Whisper's prompt and share its 448-token window with the answer.
+                max_new_tokens=min(440 - self._hotword_tokens(decision.language), int(duration * MAX_TOKENS_PER_SECOND) + 24),
+                hotwords=self.hotwords.get(decision.language),
             )
             try:
                 text = " ".join(s.text.strip() for s in segments).strip()
+                hot = self.hotwords.get(decision.language)
+                if hot and echoes_hotwords(text, hot):
+                    # Whisper sometimes reads the hint list back instead of the speech: transcribe again without it.
+                    self._encoded.pending = None
+                    segments, _info = self._model.transcribe(
+                        audio, language=decision.language, task="transcribe", beam_size=self.beam_size, vad_filter=True,
+                        condition_on_previous_text=False, without_timestamps=True, temperature=[0.0, 0.4],
+                        max_new_tokens=min(440, int(duration * MAX_TOKENS_PER_SECOND) + 24),
+                    )
+                    text = " ".join(s.text.strip() for s in segments).strip()
             finally:
                 self._encoded.pending = None  # never let a cached window outlive this request
             transcribe_ms = int((time.perf_counter() - t1) * 1000)
@@ -176,6 +201,21 @@ class FasterWhisperSTT:
             detect_ms=detect_ms,
             transcribe_ms=transcribe_ms,
         )
+
+
+def echoes_hotwords(text: str, hotwords: str) -> bool:
+    """True when the transcript is mostly the hint list read back (three or more hint names, little else)."""
+    import re
+
+    names = [h.strip().lower() for h in hotwords.split(",") if h.strip()]
+    low = text.lower()
+    found = sum(1 for n in names if n in low)
+    if found < 3:
+        return False
+    rest = low
+    for n in names:
+        rest = rest.replace(n, " ")
+    return len(re.findall(r"\w+", rest)) <= found
 
 
 def read_wav_16k_mono(path: Path) -> np.ndarray:

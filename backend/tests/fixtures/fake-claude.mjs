@@ -54,6 +54,12 @@ process.stdin.on("end", () => {
     const steps = [...system.split("Parameters")[0].matchAll(/^\s+- "(\w+)": /gm)].map((m) => m[1]);
     return void out({ result: JSON.stringify({ visual: true, title: "Splitting water", objective: "See how water splits.", steps: steps.map((id) => ({ id, narration: `Now the ${id} step [1].` })) }) });
   }
+  // Tourism/budget answers: "budgetbad" first gives a figure that is not in the passages.
+  if (input.includes("<knowledge_sources>")) {
+    if (input.includes("Your previous answer contained figures") || (mode !== "budgetbad" && /budget/i.test(input))) return void out({ result: "The 2027 deficit is estimated at 4.5 percent of GDP [1]." });
+    if (mode === "budgetbad") return void out({ result: "The 2027 deficit is estimated at 4.5 percent of GDP [1]. Education gets Rs. 980 billion [1]." });
+    return void out({ result: "Pasikudah has calm waters and golden sands [1]." });
+  }
   // Chemistry answers: ask for a calculation or a re-search when allowed, answer from the sources otherwise.
   if (input.includes("<chemistry_sources>")) {
     if (mode === "chemloop") return void out({ result: 'CALC: {"tool": "molar_mass", "args": {"formula": "H2O"}}' });

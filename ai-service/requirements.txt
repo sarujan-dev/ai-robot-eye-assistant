@@ -25,3 +25,6 @@ sympy==1.14.0
 # Dev
 pytest==9.2.0
 httpx==0.29.0
+# OCR for scanned PDFs in the tourism/budget collections (knowledge/), and its word-spacing repair
+rapidocr_onnxruntime==1.4.4
+wordninja==2.0.0

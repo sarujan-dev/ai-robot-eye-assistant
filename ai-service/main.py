@@ -85,7 +85,7 @@ class ChemPrepareRequest(BaseModel):
     #: Verified calculation result (after a CALC request), included in the context.
     calculation: dict | None = None
     #: Keep the route of the first round (e.g. "calculation") on follow-up rounds.
-    route: Literal["chemistry", "calculation", "unsafe"] | None = None
+    route: Literal["chemistry", "calculation", "unsafe", "tourism", "budget"] | None = None
     #: The backend shows visual lessons (CHEMISTRY_VISUAL_ENABLED): practical questions may get a lesson plan.
     visual: bool = False
 
@@ -105,6 +105,10 @@ class ChemValidateRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=8000)
     passages: list[ChemPassageRef] = Field(default_factory=list, max_length=20)
     calculation: dict | None = None
+    #: "tourism" / "budget": checked against that collection (figures must appear in the passages).
+    route: Literal["chemistry", "calculation", "unsafe", "tourism", "budget"] | None = None
+    #: False on a first attempt: unsupported figures are reported so Claude can be asked once more.
+    final: bool = True
 
 
 class ChemLessonRequest(BaseModel):
@@ -221,7 +225,7 @@ def create_app(settings: Settings | None = None, *, load_models: bool = True) ->
 
     @app.post("/chem/validate")
     def chem_validate(body: ChemValidateRequest) -> JSONResponse:
-        return JSONResponse(chem.validate(body.answer, [p.model_dump() for p in body.passages], body.calculation))
+        return JSONResponse(chem.validate(body.answer, [p.model_dump() for p in body.passages], body.calculation, body.route, body.final))
 
     @app.post("/chem/visual/lesson")
     def chem_visual_lesson(body: ChemLessonRequest) -> JSONResponse:

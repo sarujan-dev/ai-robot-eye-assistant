@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { calcRequest, ChemistryUnavailable, lookupRequest, type Calculation, type ChemistryAudit, type ChemistryClient, type ChemPassage, type ChemPrepared } from "../src/services/chemistry.js";
 import { ClaudeCliAnswerer } from "../src/services/claudeCliAnswerer.js";
 import { PipelineError } from "../src/services/pipeline.js";
+import { WebSearchService, type SearchProvider } from "../src/services/webSearch.js";
 
 const FAKE = resolve(__dirname, "fixtures/fake-claude.mjs");
 const never = new AbortController().signal;
@@ -181,5 +182,88 @@ describe("chemistry answer length", () => {
     const r = await a.answer({ sessionId: "s", requestId: "r", question: "What is an atom?", language: "en" }, never);
     expect(r.text.length).toBeLessThanOrEqual(300);
     expect(r.text.endsWith("Source: Sample Chemistry Notes, page 3.")).toBe(true);
+  });
+});
+
+describe("tourism and budget collections", () => {
+  const KPASS: ChemPassage[] = [{ chunkId: 41, title: "Budget, Economic and Fiscal Position Report 2027", page: 31, section: null, score: 0.9 }];
+  function setupK(opts: { search?: boolean; sufficient?: boolean } = {}) {
+    const workdir = mkdtempSync(join(tmpdir(), "claude-know-"));
+    const calls: Array<{ fn: string; input: unknown }> = [];
+    const queries: string[] = [];
+    const client: ChemistryClient = {
+      async prepare(input) {
+        calls.push({ fn: "prepare", input });
+        const route = /pasikudah/i.test(input.question) ? "tourism" : "budget";
+        return {
+          route, topic: route, level: null, sufficient: opts.sufficient ?? true, bestScore: 0.88, passages: KPASS, calculation: null,
+          calcToolsAllowed: false, lookupAllowed: false, system: "BUDGET OR TOURISM. Reply in English.",
+          context: "\n<knowledge_sources>\n[1] Source: Budget, Economic and Fiscal Position Report 2027, page 31, status: proposed\nThe deficit is 4.5 percent of GDP.\n</knowledge_sources>",
+          timings: { embedMs: 9, searchMs: 1 },
+        } as ChemPrepared;
+      },
+      async calculate() { throw new Error("not used"); },
+      async validate(answer, passages, calculation, _signal, o) {
+        calls.push({ fn: "validate", input: { answer, route: o?.route, final: o?.final } });
+        const bad = /980/.test(answer) ? ["980"] : [];
+        let text = answer;
+        if (o?.final && bad.length) text = answer.replace(/\s*Education gets[^.]*\./, "");
+        text = text.replace(/\s*\[\d+\]/g, "") + ` Source: ${passages[0]!.title}, page ${passages[0]!.page}.`;
+        return { answer: text, cited: [{ title: passages[0]!.title, page: 31, chunkId: 41 }], calculationStated: null, warnings: o?.final && bad.length ? ["figures removed"] : [], ungrounded: o?.final ? [] : bad };
+      },
+    };
+    const provider: SearchProvider = { name: "fake", async search(q) { queries.push(q); return { results: [{ url: "https://www.treasury.gov.lk/", title: "Treasury", snippet: "Budget 2027 news", published: "2026-12-14", official: true }] }; } };
+    const audits: ChemistryAudit[] = [];
+    const a = new ClaudeCliAnswerer({
+      cliPath: FAKE, model: "sonnet", timeoutMs: 5000, workdir, maxHistoryTurns: 0, history: async () => [],
+      chemistry: client, onChemistry: (x) => audits.push(x),
+      ...(opts.search ? { search: new WebSearchService({ provider, timeoutMs: 1000, maxResults: 5, cacheTtlSeconds: 0 }) } : {}),
+      today: () => "2026-12-14",
+    });
+    const claudeCalls = () => readFileSync(join(workdir, "calls.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { stdin: string });
+    const ask = (q: string, sessionId = "s1") => a.answer({ sessionId, requestId: `r-${sessionId}`, question: q, language: "en" }, never);
+    return { ask, calls, queries, audits, claudeCalls };
+  }
+
+  it("answers from the collection, checks figures against the passages and names the source", async () => {
+    const t = setupK();
+    const r = await t.ask("What is the budget deficit?");
+    expect(r.text).toBe("The 2027 deficit is estimated at 4.5 percent of GDP. Source: Budget, Economic and Fiscal Position Report 2027, page 31.");
+    expect(r.language).toBe("en");
+    expect(t.calls.filter((c) => c.fn === "validate").map((c) => c.input)).toEqual([{ answer: "The 2027 deficit is estimated at 4.5 percent of GDP [1].", route: "budget", final: false }]);
+    expect(t.claudeCalls()).toHaveLength(1);
+  });
+
+  it("a figure that is not in the passages makes Claude answer once more; the corrected answer is used", async () => {
+    const t = setupK();
+    const r = await t.ask("MODE:budgetbad How much goes to education in the 2027 budget?");
+    expect(r.text).not.toContain("980");
+    expect(t.claudeCalls()).toHaveLength(2);
+    expect(t.claudeCalls()[1]!.stdin).toContain("not in the passages: 980");
+    expect(t.audits[0]!.ungroundedFirst).toEqual(["980"]);
+    expect(t.calls.filter((c) => c.fn === "validate").map((c) => (c.input as { final: boolean }).final)).toEqual([false, true]);
+  });
+
+  it("asking for the latest information goes to the web search path; normal questions stay local", async () => {
+    const t = setupK({ search: true });
+    await t.ask("What is the latest news on the 2027 budget?");
+    expect(t.queries).toHaveLength(1);
+    expect(t.audits[0]!.handedTo).toBe("web_search");
+    const local = setupK({ search: true });
+    await local.ask("What is the budget deficit?");
+    expect(local.queries).toEqual([]);
+  });
+
+  it("nothing relevant in the documents: tourism goes to the web search path; budget answers from the official documents", async () => {
+    const t = setupK({ search: true, sufficient: false });
+    await t.ask("Tell me about Pasikudah nightlife");
+    expect(t.audits[0]!.handedTo).toBe("web_search");
+    const b = setupK({ search: true, sufficient: false });
+    await b.ask("What does the debt strategy 2027 to 2031 say?");
+    expect(b.queries).toEqual([]);
+    expect(b.audits[0]!.handedTo).toBeUndefined();
+    const noSearch = setupK({ sufficient: false });
+    const r = await noSearch.ask("What is the budget deficit?");
+    expect(r.text).toContain("Source:");
   });
 });

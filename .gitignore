@@ -46,6 +46,10 @@ chemistry/videos/**/*
 chemistry/video_metadata/*
 !chemistry/video_metadata/README.md
 chemistry/.venv-manim/
+# Tourism and budget collections: documents (the user's brochure scans, Treasury PDFs), OCR caches and indexes
+knowledge/*/documents/**/*.pdf
+knowledge/*/documents/**/*.pages.json
+knowledge/*/data/
 
 # Claude CLI sandbox working directory
 .claude-sandbox/

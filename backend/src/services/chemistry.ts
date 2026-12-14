@@ -17,7 +17,7 @@ const Passage = z.object({
 export type ChemPassage = z.infer<typeof Passage>;
 
 const Prepared = z.object({
-  route: z.enum(["general", "chemistry", "calculation", "unsafe"]),
+  route: z.enum(["general", "chemistry", "calculation", "unsafe", "tourism", "budget"]),
   topic: z.string().nullable().optional(),
   level: z.string().nullable().optional(),
   sufficient: z.boolean().optional(),
@@ -53,6 +53,8 @@ const Validated = z.object({
   cited: z.array(z.object({ title: z.string(), page: z.number(), chunkId: z.number() })),
   calculationStated: z.boolean().nullable(),
   warnings: z.array(z.string()),
+  /** Tourism/budget, first attempt: figures in the answer that none of the passages contains. */
+  ungrounded: z.array(z.string()).optional(),
 });
 export type ChemValidated = z.infer<typeof Validated>;
 
@@ -101,7 +103,7 @@ export class ChemistryUnavailable extends Error {}
 export interface ChemistryClient {
   prepare(input: { question: string; language: string; query?: string; calculation?: Calculation | null; route?: string; visual?: boolean }, signal: AbortSignal): Promise<ChemPrepared>;
   calculate(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Calculation>;
-  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal): Promise<ChemValidated>;
+  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal, opts?: { route?: string; final?: boolean }): Promise<ChemValidated>;
   lesson?(input: { raw: string; template: string; level: string; question: string; passages: ChemPassage[]; calculation: Calculation | null; video: unknown }, signal: AbortSignal): Promise<ChemLessonResult>;
   videoFile?(videoId: string, signal: AbortSignal): Promise<{ path: string; sizeBytes: number; mimeType: string } | null>;
 }
@@ -144,8 +146,8 @@ export class HttpChemistryClient implements ChemistryClient {
     return this.post("/chem/calculate", { tool, args }, z.record(z.string(), z.unknown()), signal);
   }
 
-  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal) {
-    return this.post("/chem/validate", { answer, passages: passages.map((p) => ({ chunkId: p.chunkId, title: p.title, page: p.page })), calculation: calculation ?? null }, Validated, signal);
+  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal, opts: { route?: string; final?: boolean } = {}) {
+    return this.post("/chem/validate", { answer, passages: passages.map((p) => ({ chunkId: p.chunkId, title: p.title, page: p.page })), calculation: calculation ?? null, ...opts }, Validated, signal);
   }
 
   lesson(input: Parameters<NonNullable<ChemistryClient["lesson"]>>[0], signal: AbortSignal) {
@@ -192,6 +194,10 @@ export interface ChemistryAudit {
   calculation?: { tool: unknown; ok: boolean; via: "question" | "claude" } | null;
   lookup?: string;
   warnings?: string[];
+  /** Tourism/budget: figures the first answer gave that were not in the passages (Claude was asked again). */
+  ungroundedFirst?: string[];
+  /** Tourism/budget question passed on to the web-search path (latest information asked, or nothing local). */
+  handedTo?: "web_search";
   visual?: { template: string; match?: string; matchScore?: number | null; animationType?: string; videoId?: string | null; renderQueued?: string | null; rejected?: string; declined?: boolean } | null;
   timings: Record<string, unknown>;
   error?: string;

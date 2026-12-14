@@ -175,6 +175,17 @@ class VectorStore:
                 out.append(StoredPassage(i, s, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]))
         return out
 
+    def get_many(self, ids: list[int]) -> dict[int, StoredPassage]:
+        """Passages by chunk id (score 0), for checking an answer against the passages it was given."""
+        if not ids:
+            return {}
+        rows = self.db.execute(
+            "SELECT c.id, c.text, c.page, c.section, d.title, d.author, d.topic, d.level, d.source_url, d.licence, d.version, d.rel_path"
+            f" FROM chunks c JOIN documents d ON d.id = c.document_id WHERE c.id IN ({','.join('?' * len(ids))})",
+            list(ids),
+        )
+        return {r[0]: StoredPassage(r[0], 0.0, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]) for r in rows}
+
     def stats(self) -> dict:
         docs = self.db.execute("SELECT COUNT(*), COALESCE(SUM(chunks), 0) FROM documents").fetchone()
         return {"documents": docs[0], "passages": docs[1], "vectors": self.index.ntotal}

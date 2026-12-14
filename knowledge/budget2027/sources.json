@@ -1,0 +1,77 @@
+{
+ "collection": "Sri Lanka National Budget 2027",
+ "checked": "2026-12-14",
+ "checked_where": "https://www.treasury.gov.lk/web/budget-documents-all",
+ "documents": [
+  {
+   "file": "budget-speech-2027.pdf",
+   "title": "Budget Speech 2027 (81st Budget)",
+   "url": "https://www.treasury.gov.lk/api/file/ea495202-fcb1-4c78-b34e-58389cb20738",
+   "published": "2026-11-12",
+   "status": "Proposed: presented to Parliament on 12 November 2026; not yet passed by Parliament when indexed (14 December 2026)",
+   "listed_on": "https://www.treasury.gov.lk/web/budget-speeches/section/2027",
+   "indexed": true
+  },
+  {
+   "file": "citizens-budget-2027.pdf",
+   "title": "National Budget 2027: Citizens Budget",
+   "url": "https://www.treasury.gov.lk/api/file/8044d221-ff4c-41e3-a9b4-c0f9ca8ddee0",
+   "published": "2026-11",
+   "status": "Proposed: presented to Parliament on 12 November 2026; not yet passed by Parliament when indexed (14 December 2026)",
+   "listed_on": "https://www.treasury.gov.lk/web/for-what-for-whom",
+   "indexed": true
+  },
+  {
+   "file": "budget-economic-fiscal-position-report-2027.pdf",
+   "title": "Budget, Economic and Fiscal Position Report 2027",
+   "url": "https://www.treasury.gov.lk/api/file/04b45c52-3ded-4621-86c7-b8c67455c9d8",
+   "published": "2026-11-12",
+   "status": "Published report issued under the Public Financial Management Act; its 2027 figures are budget estimates",
+   "listed_on": "https://www.treasury.gov.lk/web/fiscal-management",
+   "indexed": true
+  },
+  {
+   "file": "major-public-investment-projects-2027-2029.pdf",
+   "title": "Major Public Investment Projects 2027-2029",
+   "url": "https://www.treasury.gov.lk/api/file/a89a3566-b132-41a1-98ad-ef30bceda43b",
+   "published": "2026-11-12",
+   "status": "Published list of planned projects; 2027 amounts are proposed estimates",
+   "listed_on": "https://www.treasury.gov.lk/web/npd-major-public-investment-projects",
+   "indexed": true
+  },
+  {
+   "file": "draft-activity-budget-estimate-2027.pdf",
+   "title": "Activity Budget Estimate 2027 (Draft)",
+   "url": "https://www.treasury.gov.lk/api/file/19333625-11f9-4695-9d78-5dd47ab9811b",
+   "published": "2026-11-09",
+   "status": "Draft estimates prepared as per the Appropriation Bill 2027; not the approved budget",
+   "listed_on": "https://www.treasury.gov.lk/web/draft-activity-budget-estimate-2027",
+   "indexed": true
+  },
+  {
+   "title": "Draft Detailed Budget Estimates 2027 (English, Volumes I-III)",
+   "url": "https://www.treasury.gov.lk/web/budget-estimates/section/budget%20estimates%20-2027",
+   "status": "Draft",
+   "indexed": false,
+   "reason": "published, but not downloaded (three volumes of 390 to 470 MB each); the Activity Budget Estimate 2027 covers ministry totals"
+  },
+  {
+   "title": "Key Expenditure Components by Ministry, Budget Estimate 2027",
+   "url": "https://www.treasury.gov.lk/web/nbd-key-expenditure-components-budget-estimates",
+   "indexed": false,
+   "reason": "the Treasury page offers only the 2026 edition as of 14 December 2026"
+  },
+  {
+   "title": "Medium Term Debt Management Strategy 2027-2031 and Annual Borrowing Plan 2027",
+   "url": "https://www.treasury.gov.lk/web/pdmo-mtdms-abp",
+   "indexed": false,
+   "reason": "the Treasury page offers only the 2026-2030 edition as of 14 December 2026"
+  },
+  {
+   "title": "Appropriation Act 2027 (the budget as passed by Parliament)",
+   "url": "https://www.treasury.gov.lk/web/appropriation-act",
+   "indexed": false,
+   "reason": "not yet published: Parliament's final (third reading) vote was scheduled for 14 December 2026"
+  }
+ ]
+}

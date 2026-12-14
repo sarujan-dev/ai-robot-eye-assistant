@@ -17,7 +17,7 @@ from chemistry.config import ChemSettings
 from chemistry.rag.chunker import chunk_pages
 from chemistry.rag.document_loader import DocumentInfo, scan
 from chemistry.rag.embedding_service import Embedder
-from chemistry.rag.text_extractor import ExtractionError, extract
+from chemistry.rag.text_extractor import Extraction, ExtractionError, extract
 from chemistry.rag.vector_store import VectorStore
 
 
@@ -47,7 +47,9 @@ def _title_for(doc: DocumentInfo, extracted_title: str | None) -> str:
     return doc.meta.get("title") or extracted_title or Path(doc.rel_path).stem.replace("_", " ").replace("-", " ")
 
 
-def update(settings: ChemSettings, embedder: Embedder, rebuild: bool = False, log: Callable[[str], None] = print) -> IndexReport:
+def update(settings: ChemSettings, embedder: Embedder, rebuild: bool = False, log: Callable[[str], None] = print,
+           extractor: Callable[[DocumentInfo], Extraction] | None = None) -> IndexReport:
+    """`extractor` lets another knowledge collection read its documents differently (OCR, page filters)."""
     t0 = time.perf_counter()
     report = IndexReport()
     with index_lock(settings):
@@ -80,7 +82,7 @@ def update(settings: ChemSettings, embedder: Embedder, rebuild: bool = False, lo
                 if doc.rel_path in known:
                     store.remove_document(doc.rel_path, save=False)  # changed: replaced below
                 try:
-                    ex = extract(doc.path)
+                    ex = extractor(doc) if extractor else extract(doc.path)
                 except ExtractionError as exc:
                     report.errors.append({"document": doc.rel_path, "error": str(exc)})
                     log(f"ERROR     {doc.rel_path}: {exc}")

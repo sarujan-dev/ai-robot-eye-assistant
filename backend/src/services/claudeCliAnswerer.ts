@@ -300,6 +300,16 @@ export class ClaudeCliAnswerer implements AnswerProvider {
       throw err;
     }
     if (prep.route === "general" || !prep.system || prep.context === undefined) return null;
+    // Tourism/budget: the local documents answer first. The web (official sources ranked first) is used only when
+    // the person asks for the latest/current information, or (tourism only) the brochures have nothing relevant or
+    // the question is about changeable facts (fees, opening hours). Budget questions the official documents do not
+    // cover are answered locally: the robot says which official document is missing instead of quoting the news.
+    const kind = classifyQuestion(input.question);
+    const toWeb = prep.route === "budget" ? kind === "news" || kind === "current" : prep.route === "tourism" && (kind !== "general" || prep.sufficient === false);
+    if (toWeb && this.opts.search) {
+      this.opts.onChemistry?.({ requestId: input.requestId, route: prep.route, sufficient: prep.sufficient, bestScore: prep.bestScore, sources: [], timings: { prepareMs: Math.round(performance.now() - t0) }, handedTo: "web_search" });
+      return null;
+    }
 
     const route = prep.route;
     const timings: Record<string, unknown> = { prepareMs: Math.round(performance.now() - t0), ...prep.timings, claudeMs: [] as number[] };
@@ -379,7 +389,16 @@ export class ClaudeCliAnswerer implements AnswerProvider {
       audit.cited = preValidated.cited;
       audit.warnings = preValidated.warnings;
     } else try {
-      const v = await chem.validate(raw, passages, calculation, signal);
+      // Tourism/budget: every figure must be in the passages. A first answer with figures that are not gets one
+      // more Claude round naming them; whatever is still unsupported after that is removed by the validator.
+      const knowledgeRoute = route === "tourism" || route === "budget";
+      let v = await chem.validate(raw, passages, calculation, signal, knowledgeRoute ? { route, final: false } : undefined);
+      if (knowledgeRoute && v.ungrounded?.length) {
+        audit.ungroundedFirst = v.ungrounded;
+        const fix = `\n\nYour previous answer contained figures that are not in the passages: ${v.ungrounded.join(", ")}. Answer again using only figures written in the passages, exactly as written; if a figure is not there, say the documents do not give it.`;
+        raw = await askClaude({ ...prep, context: (prep.context ?? "") + fix });
+        v = await chem.validate(raw, passages, calculation, signal, { route, final: true });
+      }
       answer = v.answer;
       audit.cited = v.cited.map((c) => ({ title: c.title, page: c.page }));
       audit.warnings = v.warnings;

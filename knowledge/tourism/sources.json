@@ -1,0 +1,35 @@
+{
+ "collection": "Eastern Province Tourism",
+ "documents": [
+  {
+   "file": "eastern-province-tourism-brochure-1.pdf",
+   "title": "Enchanted Haven: East Sri Lanka tourism brochure (2024), scan 1",
+   "contents": "beach, adventure, wildlife and cultural tourism",
+   "original_file": "Scanned Document.pdf",
+   "publisher": "Tourism Bureau, Eastern Province, Inner Harbour Road, Trincomalee (as printed on the back cover)",
+   "published": "2024 (as printed on the cover)",
+   "status": "printed brochure, OCR",
+   "indexed": true
+  },
+  {
+   "file": "eastern-province-tourism-brochure-2.pdf",
+   "title": "Enchanted Haven: East Sri Lanka tourism brochure (2024), scan 2",
+   "contents": "cover, district maps, eco, Ayurvedic and beach tourism",
+   "original_file": "Scanned Document 2.pdf",
+   "publisher": "Tourism Bureau, Eastern Province, Inner Harbour Road, Trincomalee (as printed on the back cover)",
+   "published": "2024 (as printed on the cover)",
+   "status": "printed brochure, OCR",
+   "indexed": true
+  },
+  {
+   "file": "eastern-province-tourism-brochure-3.pdf",
+   "title": "Enchanted Haven: East Sri Lanka tourism brochure (2024), scan 3",
+   "contents": "cultural, pleasure, sport, natural and culinary tourism",
+   "original_file": "Scanned Document 3.pdf",
+   "publisher": "Tourism Bureau, Eastern Province, Inner Harbour Road, Trincomalee (as printed on the back cover)",
+   "published": "2024 (as printed on the cover)",
+   "status": "printed brochure, OCR",
+   "indexed": true
+  }
+ ]
+}

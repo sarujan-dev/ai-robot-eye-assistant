@@ -16,6 +16,8 @@ from chemistry.config import ChemSettings, get_settings
 from chemistry.rag.retrieval_service import KnowledgeBase
 from chemistry.router.chemistry_classifier import classify
 from chemistry.visual_learning.service import VisualLearning
+from knowledge.collections import COLLECTIONS
+from knowledge.service import KnowledgeService
 
 log = logging.getLogger("chemistry")
 
@@ -34,6 +36,8 @@ class ChemistryService:
         self.s = settings or get_settings()
         self.kb = KnowledgeBase(self.s)
         self.visual = VisualLearning(self.s, self.kb.embedder)
+        #: Eastern Province tourism and National Budget 2027 collections (same embedder, own indexes).
+        self.knowledge = KnowledgeService(self.kb.embedder, self.s)
         self.load_error: str | None = None
 
     def load(self) -> None:
@@ -41,6 +45,7 @@ class ChemistryService:
             self.kb.load()
             stats = self.kb.stats()
             log.info("chemistry knowledge base: %s documents, %s passages%s", stats["documents"], stats["passages"], f" ({stats['error']})" if stats["error"] else "")
+            self.knowledge.load()
         except Exception as exc:  # the robot must keep working without the chemistry module
             self.load_error = str(exc)
             log.warning("chemistry module unavailable: %s", exc)
@@ -53,10 +58,19 @@ class ChemistryService:
             stats = self.kb.stats() if self.kb.embedder.is_ready() else {}
         except Exception as exc:
             stats = {"error": str(exc)}
-        return {"ready": self.is_ready(), "enabled": self.s.enabled, "error": self.load_error, **stats, "visual": self.visual.health()}
+        return {"ready": self.is_ready(), "enabled": self.s.enabled, "error": self.load_error, **stats, "visual": self.visual.health(), "collections": self.knowledge.health()}
 
     def prepare(self, question: str, language: str = "en", query: str | None = None, calculation: dict | None = None, route_hint: str | None = None, visual: bool = False) -> dict:
         t0 = time.perf_counter()
+        # Tourism and budget questions go to their own collection (checked first: their words are not chemistry).
+        if route_hint in COLLECTIONS:
+            return self.knowledge.prepare(route_hint, question, language, query, self.knowledge.route_of(question))
+        if route_hint is None:
+            m = self.knowledge.route_of(question)
+            if m:
+                out = self.knowledge.prepare(m.route, question, language, query, m)
+                out["timings"]["classifyMs"] = round((time.perf_counter() - t0) * 1000 - out["timings"]["retrieveMs"], 1)
+                return out
         c = classify(question)
         route = route_hint or c.route
         # Wording that clearly names a practical chemistry process ("electricity passes through water") is chemistry
@@ -130,6 +144,8 @@ class ChemistryService:
         out["ms"] = round((time.perf_counter() - t0) * 1000, 2)
         return out
 
-    def validate(self, answer: str, passages: list[dict], calculation: dict | None) -> dict:
+    def validate(self, answer: str, passages: list[dict], calculation: dict | None, route: str | None = None, final: bool = True) -> dict:
         refs = [PassageRef(int(p["chunkId"]), str(p["title"]), int(p.get("page") or 0)) for p in passages]
+        if route in COLLECTIONS:
+            return self.knowledge.validate(route, answer, refs, final)
         return answer_validator.validate(answer, refs, calculation)  # type: ignore[arg-type]

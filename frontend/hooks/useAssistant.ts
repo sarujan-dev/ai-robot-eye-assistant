@@ -11,7 +11,6 @@ import { createTransport, TransportError, type AssistantTransport } from "@/serv
 import type { RobotVoice } from "@/lib/robot";
 import type { Language, TransportStatus } from "@/types/assistant";
 import { PlaybackError, useAudioPlayer } from "./useAudioPlayer";
-import { useLanguagePreference } from "./useLanguagePreference";
 import { RecorderError, useRecorder, type AutoStopReason, type Recording } from "./useRecorder";
 
 const MIN_RECORDING_MS = 400;
@@ -72,7 +71,11 @@ export function useAssistant(options: { voice?: RobotVoice } = {}) {
   const [model, dispatch] = useReducer(assistantReducer, clientConfig.wakeWordEnabled ? initialModel : { ...initialModel, eye: "idle" as const });
   const [status, setStatus] = useState<TransportStatus>("connecting");
   const [transportKind, setTransportKind] = useState<AssistantTransport["kind"] | null>(null);
-  const [language, setLanguage] = useLanguagePreference();
+  // English only: the server detects the spoken language ("auto") and answers only English questions; a
+  // Tamil or Sinhala question gets one short English sentence. No language choice on the tablet (an older saved
+  // choice is ignored).
+  const language = "auto" as const;
+  const setLanguage = useCallback((_: unknown) => {}, []);
 
   /** Shared 0–1 audio level: written by the recorder while listening and by the player while speaking. */
   const levelRef = useRef(0);
@@ -267,7 +270,7 @@ export function useAssistant(options: { voice?: RobotVoice } = {}) {
         return;
       }
       chime();
-      const lang: Language = languageRef.current !== "auto" ? languageRef.current : (modelRef.current.detectedLanguage ?? "en");
+      const lang: Language = "en"; // English only
       const url = (await transportRef.current?.greeting?.(lang, voiceRef.current)) ?? null;
       if (suspended.current || turn !== wakeTurn.current) return;
       if (!url) {

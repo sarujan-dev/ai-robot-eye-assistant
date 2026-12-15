@@ -45,19 +45,20 @@ class Settings(BaseSettings):
     fallback_language: Language = "en"
 
     # Text-to-speech: one Piper voice per language (file name in <models_dir>/piper, without .onnx).
-    piper_voice_en: str = "en_US-joe-medium"  # CC0
+    piper_voice_en: str = "en_US-ljspeech-medium"  # public domain (LJ Speech), female
     piper_voice_ta: str = "ta_IN-google-medium"  # CC BY-SA 4.0
     piper_voice_si: str = "si_LK-google-medium"  # CC BY-SA 4.0
 
-    # Robot voices: "model" or "model#speaker" per language and gender (Boy Robot = male, Girl Robot = female).
-    # Empty = no such voice installed: the language's default voice above is used instead (and /health says so).
-    # Speakers were chosen by measured pitch: Tamil "tag_*" speakers are male (111-176 Hz), "taf_*" female.
-    piper_voice_en_male: str = "en_US-joe-medium"
-    piper_voice_en_female: str = "en_US-ljspeech-medium"  # public domain (LJ Speech)
-    piper_voice_ta_male: str = "ta_IN-google-medium#37"  # tag_00929, ~121 Hz
-    piper_voice_ta_female: str = "ta_IN-google-medium#0"  # taf_04125 (the original default voice)
-    piper_voice_si_male: str = ""  # the Sinhala model has female speakers only
-    piper_voice_si_female: str = "si_LK-google-medium#0"
+    # Robot voices, both female: "model" or "model#speaker" per language for Cara and Mira.
+    # Empty = the language's default voice above. Only one female English voice is installed, so Cara and Mira
+    # share it. Tamil: "taf_*" speakers are female; #0 and #3 were the clearest to Whisper (2026-12-15 check).
+    # Never configure a male voice ("tag_*" Tamil speakers, en_US-joe): the robots are Cara and Mira.
+    piper_voice_en_cara: str = "en_US-ljspeech-medium"
+    piper_voice_en_mira: str = "en_US-ljspeech-medium"
+    piper_voice_ta_cara: str = "ta_IN-google-medium#0"  # taf_04125, ~286 Hz
+    piper_voice_ta_mira: str = "ta_IN-google-medium#3"  # taf_06478, ~202 Hz
+    piper_voice_si_cara: str = "si_LK-google-medium#0"  # sin_6314, ~242 Hz
+    piper_voice_si_mira: str = "si_LK-google-medium#1"  # sin_5681, ~225 Hz
 
     def resolve(self, p: Path) -> Path:
         return p if p.is_absolute() else (SERVICE_DIR / p).resolve()
@@ -71,11 +72,11 @@ class Settings(BaseSettings):
 
     @property
     def piper_gender_voices(self) -> dict[tuple[str, str], tuple[Path, int | None]]:
-        """(language, "male"/"female") -> (model file, speaker id). Only voices that are configured."""
+        """(language, "cara"/"mira") -> (model file, speaker id). Only voices that are configured."""
         folder = self.resolve(self.models_dir) / "piper"
         out: dict[tuple[str, str], tuple[Path, int | None]] = {}
         for lang in ("en", "ta", "si"):
-            for gender in ("male", "female"):
+            for gender in ("cara", "mira"):
                 spec = str(getattr(self, f"piper_voice_{lang}_{gender}")).strip()
                 if not spec:
                     continue

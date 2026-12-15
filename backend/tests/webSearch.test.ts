@@ -233,6 +233,7 @@ describe("answers with web search", () => {
       search: new WebSearchService({ provider: fake.provider, timeoutMs: 1000, maxResults: 5, cacheTtlSeconds: 0 }),
       onSearch: (x) => audits.push(x),
       today: () => "2026-12-12",
+      topicsOnly: false, // web search is part of the general assistant (ROBOT_TOPICS_ONLY=off)
     });
     const calls = () =>
       readFileSync(join(workdir, "calls.jsonl"), "utf8")

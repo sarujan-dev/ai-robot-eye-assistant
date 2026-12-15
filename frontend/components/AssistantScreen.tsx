@@ -19,7 +19,6 @@ import {
   VolumeUpIcon,
 } from "./Icons";
 import { LessonView } from "./ChemistryLesson/LessonView";
-import { LanguageSelector } from "./LanguageSelector/LanguageSelector";
 import { PairingPanel } from "./Pairing/PairingPanel";
 import { RobotEyes } from "./RobotEyes/RobotEyes";
 import { RobotSelect } from "./RobotSelect/RobotSelect";
@@ -134,8 +133,6 @@ export function AssistantScreen() {
     model,
     status,
     transportKind,
-    language,
-    setLanguage,
     levelRef,
     lessonPlayback,
     actions,
@@ -144,8 +141,8 @@ export function AssistantScreen() {
     voice: robot ? ROBOT_VOICE[robot] : undefined,
   });
 
-  const uiLanguage: Language =
-    language !== "auto" ? language : (model.detectedLanguage ?? "en");
+  // English only (questions in other languages get a short English reply from the server).
+  const uiLanguage: Language = "en";
   const t = dictionaries[uiLanguage];
   const r = t.robot;
   const eye = model.eye;
@@ -166,7 +163,7 @@ export function AssistantScreen() {
       <main
         lang={uiLanguage}
         data-robot="boy"
-        className="flex h-dvh flex-col overflow-hidden bg-background p-[clamp(16px,3vw,32px)] text-on-surface"
+        className="flex h-(--app-h) w-(--app-w) flex-col overflow-hidden bg-background p-[clamp(16px,3vw,32px)] text-on-surface"
       >
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -202,7 +199,7 @@ export function AssistantScreen() {
     );
   }
 
-  // ── Boy / Girl robot assistant ────────────────────────────────────────
+  // ── Cara / Mira robot assistant ────────────────────────────────────────
   const name = robot === "boy" ? r.boy : r.girl;
   const stateLabel =
     eye === "idle" || eye === "completed" ? r.ready : withWake(t.states[eye]);
@@ -219,15 +216,15 @@ export function AssistantScreen() {
   const learning = isLearning(model);
 
   return (
-    <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-background">
+    <div className="flex h-(--app-h) w-(--app-w) items-center justify-center overflow-hidden bg-background">
       <main
         lang={uiLanguage}
         data-robot={robot}
         data-orientation={orientation}
-        className={`relative flex flex-col justify-between gap-[clamp(8px,2cqh,24px)] overflow-hidden bg-background p-[clamp(14px,3cqw,32px)] pb-[max(env(safe-area-inset-bottom),clamp(14px,3cqw,32px))] text-on-surface transition-[width,height] duration-[280ms] ease-[cubic-bezier(0.2,0,0,1)] [container-type:size] motion-reduce:transition-none ${
+        className={`relative flex flex-col justify-between gap-[clamp(8px,2cqh,24px)] overflow-hidden bg-background p-[clamp(14px,3cqw,32px)] pb-[clamp(14px,3cqw,32px)] text-on-surface transition-[width,height] duration-[280ms] ease-[cubic-bezier(0.2,0,0,1)] [container-type:size] motion-reduce:transition-none ${
           portrait
-            ? "h-dvh w-[min(100vw,75dvh)]"
-            : "h-[min(100dvh,75vw)] w-screen"
+            ? "h-(--app-h) w-[min(var(--app-w),calc(var(--app-h)*0.75))]"
+            : "h-[min(var(--app-h),calc(var(--app-w)*0.75))] w-(--app-w)"
         }`}
       >
         <header
@@ -272,18 +269,7 @@ export function AssistantScreen() {
           <div
             className={`flex min-w-0 [grid-area:c] ${portrait ? "justify-center" : "justify-end @max-[900px]:justify-center"}`}
           >
-            {eye === "listening" ? (
-              <RecTimer />
-            ) : (
-              <LanguageSelector
-                value={language}
-                onChange={setLanguage}
-                detected={model.detectedLanguage}
-                autoLabel={t.autoLanguage}
-                detectedLabel={t.detected}
-                disabled={eye === "wake_detected" || busy}
-              />
-            )}
+            {eye === "listening" && <RecTimer />}
           </div>
 
           {canRotate && (
@@ -316,8 +302,8 @@ export function AssistantScreen() {
           <div
             className={`min-h-16 shrink ${
               portrait
-                ? "h-[calc(min(560px,88cqw)/2.316)] w-[min(560px,88cqw)]"
-                : "h-[calc(min(520px,52cqw)/2.316)] w-[min(520px,52cqw)]"
+                ? "h-[calc(min(720px,90cqw)/2.2)] w-[min(720px,90cqw)]"
+                : "h-[calc(min(820px,60cqw)/2.2)] w-[min(820px,60cqw)]"
             }`}
           >
             <RobotEyes
@@ -332,7 +318,7 @@ export function AssistantScreen() {
             <VoiceControls
               eye={eye}
               onMic={actions.toggleMic}
-              labels={{ speak: t.actions.speak, stop: t.actions.stop }}
+              labels={{ speak: t.actions.speak, stop: t.actions.stop, tapSpeak: r.micSpeak, tapStop: r.micStop, tapInterrupt: r.micInterrupt }}
             />
           ) : (
             <HandsFreeControls

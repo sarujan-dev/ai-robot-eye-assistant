@@ -190,7 +190,7 @@ describe("voice output", () => {
       await submit(s, t.token);
       const done = await waitFor(() => events.find((e) => e.name === "voice:completed"));
       expect(events.map((e) => e.name)).toEqual(["voice:accepted", "voice:transcribing", "voice:thinking", "voice:generating-audio", "voice:completed"]);
-      expect(lastTts).toEqual({ text: "நல்லது, நன்றி!", language: "ta" });
+      expect(lastTts).toEqual({ text: "நல்லது, நன்றி!", language: "ta", voice: "cara" }); // no robot given: Cara
       const url = new URL(done.data.audioUrl as string, s.base);
       const audio = await fetch(url);
       expect(audio.status).toBe(200);
@@ -208,7 +208,7 @@ describe("voice output", () => {
     }
   });
 
-  it("answers in the robot's voice: Girl Robot asks for the female voice; a bad voice is refused", async () => {
+  it("answers in the robot's voice: Mira's tablet gets Mira's voice; an older app's \"female\" means Mira; a bad voice is refused", async () => {
     mode = "ok";
     ttsMode = "ok";
     const s = await server();
@@ -216,9 +216,17 @@ describe("voice output", () => {
       const t = await pairedTablet(s, "tts-voice");
       const { socket, events } = await connectSocket(s, t.token);
       expect((await submit(s, t.token, { voice: "robot" })).status).toBe(400);
+      expect((await submit(s, t.token, { voice: "mira" })).status).toBe(202);
+      await waitFor(() => events.find((e) => e.name === "voice:completed"));
+      expect(lastTts).toEqual({ text: "நல்லது, நன்றி!", language: "ta", voice: "mira" });
+      events.length = 0;
       expect((await submit(s, t.token, { voice: "female" })).status).toBe(202);
       await waitFor(() => events.find((e) => e.name === "voice:completed"));
-      expect(lastTts).toEqual({ text: "நல்லது, நன்றி!", language: "ta", voice: "female" });
+      expect(lastTts).toEqual({ text: "நல்லது, நன்றி!", language: "ta", voice: "mira" });
+      events.length = 0;
+      expect((await submit(s, t.token, { voice: "male" })).status).toBe(202);
+      await waitFor(() => events.find((e) => e.name === "voice:completed"));
+      expect(lastTts.voice).toBe("cara"); // never a male voice
       socket.close();
     } finally {
       await s.stop();

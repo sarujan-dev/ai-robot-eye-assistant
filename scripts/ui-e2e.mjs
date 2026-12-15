@@ -4,7 +4,7 @@
  * Login (pairing form) → robot selection → Boy Robot question → Girl Robot question → error state.
  * The microphone is simulated (WAV clips played into a fake getUserMedia stream); everything after it is real:
  * upload, Whisper, Claude, Piper, playback. The pitch of each spoken answer is measured in the page to check that
- * the Boy Robot answers with the male voice and the Girl Robot with the female voice.
+ * Cara (first card) and Mira (second card) both answer with female voices, each with its own name on screen.
  *
  *   node scripts/ui-e2e.mjs <clipsDir with q_en.wav q_ta.wav tone.wav> <screenshotDir> [baseUrl] [width] [height]
  *
@@ -47,7 +47,7 @@ try {
   execFileSync(join(ROOT, "tablet.sh"), ["enable", tablet], { env, stdio: "ignore" });
   out = execFileSync(join(ROOT, "tablet.sh"), ["rotate", tablet], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 }
-const secret = /Secret:\s+(\S+)/.exec(out)[1];
+const secret = /(?:Secret|Pairing code):\s+(\S+)/.exec(out)[1];
 
 const PRELOAD = `() => {
   const ctx = new AudioContext();
@@ -84,6 +84,10 @@ const PRELOAD = `() => {
   new MutationObserver((list) => {
     for (const m of list) if (m.attributeName === "data-state") window.__states.push([m.target.getAttribute("data-state"), performance.now()]);
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+  // The microphone's copy of the state: counted only while no eyes are shown (a picture lesson).
+  new MutationObserver((list) => {
+    for (const m of list) if (!document.querySelector("svg[data-state]") && m.target.matches?.('button[data-action="mic"]')) window.__states.push([m.target.dataset.eye, performance.now()]);
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-eye"] });
   // Record which voice each question asked for (form field "voice").
   window.__voices = [];
   const f = window.fetch;
@@ -171,29 +175,32 @@ const loadClip = async (f) => ev(`window.__fakeMic.load(${JSON.stringify(f)}, ${
 /** Layout check: nothing scrolls, everything is inside the screen. */
 const layoutOk = () => ev(`document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1`);
 
+/** The robot's state: on the eyes, or on the microphone button while a picture lesson replaces the eyes. */
+const EYE = `(document.querySelector("svg[data-state]")?.getAttribute("data-state") ?? document.querySelector('button[data-action="mic"]')?.dataset.eye)`;
+
 async function ask(robot, clip, label) {
   await loadClip(clip);
   const before = await ev("window.__played.length");
   await click('button[data-action="mic"]');
-  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "listening"`, 10000, "listening");
+  await waitFor(`${EYE} === "listening"`, 10000, "listening");
   await sleep(600);
   await shot(`${robot}-2-listening`);
   step(`${robot}: listening screen (pulse rings, Stop Recording, REC timer)`, await ev(`document.body.innerText.includes("REC") && !!document.querySelector(".mic-ring")`));
   await ev(`window.__fakeMic.play(${JSON.stringify(clip)})`);
-  await waitFor(`["uploading","transcribing","thinking","generating_audio"].includes(document.querySelector("svg[data-state]")?.getAttribute("data-state"))`, 20000, "processing");
+  await waitFor(`["uploading","transcribing","thinking","generating_audio"].includes(${EYE})`, 20000, "processing");
   await sleep(1500);
   await shot(`${robot}-3-thinking`);
-  await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "speaking"`, 400000, "speaking");
+  await waitFor(`${EYE} === "speaking"`, 400000, "speaking");
   await sleep(800);
   await shot(`${robot}-4-speaking`);
   if (FLOW === "ask") await shot(`${tablet}-speaking`);
   step(`${robot}: speaking screen (waveform bars around the mic)`, await ev(`document.querySelectorAll(".speak-bar").length === 4`));
-  await waitFor(`["idle","completed"].includes(document.querySelector("svg[data-state]")?.getAttribute("data-state"))`, 180000, "answer finished");
+  await waitFor(`["idle","completed"].includes(${EYE})`, 180000, "answer finished");
   const url = await ev(`window.__played[${before}] ?? window.__played.at(-1)`);
   const hz = await ev(PITCH(url));
   const voice = await ev("window.__voices.at(-1)");
   const caption = await ev(`document.querySelector("footer")?.innerText ?? ""`);
-  return { label, voice, hz, caption: caption.replace(/\s+/g, " ").slice(0, 160) };
+  return { label, voice, hz, caption: caption.replace(/\s+/g, " ").slice(0, 300) };
 }
 
 try {
@@ -309,6 +316,134 @@ try {
     throw Object.assign(new Error("done"), { done: true });
   }
 
+  // The eyes carry the state; while a picture lesson replaces them, the microphone button does (data-eye).
+  const stateIs = (...ss) => `${JSON.stringify(ss)}.includes(document.querySelector("svg[data-state]")?.getAttribute("data-state") ?? document.querySelector('button[data-action="mic"]')?.dataset.eye)`;
+  const firstAfter = (s) => ev(`(() => { const i = window.__states.findIndex(([x]) => x === ${JSON.stringify(s)}); return i < 0 ? null : window.__states.slice(i + 1).find(([x]) => x !== ${JSON.stringify(s)}) ?? null; })()`);
+  const hint = () => ev(`document.querySelector("[data-mic-hint]")?.innerText ?? ""`);
+
+  if (FLOW === "controls") {
+    // Microphone control: TAP TO SPEAK → STOP button → disabled while working → tap during the answer interrupts (Cara: the questions are chemistry).
+    await click('[data-robot-select="boy"]');
+    await waitFor(stateIs("idle"), 20000, "ready");
+    await sleep(600);
+    await shot("ctl-1-idle");
+    step("idle: microphone shows TAP TO SPEAK", (await hint()) === "TAP TO SPEAK", await hint());
+
+    await loadClip("v_long.wav");
+    await ev(`window.__states.length = 0`);
+    await click('button[data-action="mic"]');
+    await waitFor(stateIs("listening"), 10000, "listening");
+    const dur = await ev(`window.__fakeMic.play("v_long.wav")`);
+    await sleep(600);
+    await shot("ctl-2-listening");
+    step("listening: the microphone is a STOP button with a recording indicator",
+      await ev(`!!document.querySelector('button[data-action="mic"] [data-stop-icon]') && document.querySelector('button[data-action="mic"]').getAttribute("aria-pressed") === "true" && !!document.querySelector(".mic-ring")`) && (await hint()) === "TAP TO STOP",
+      await hint());
+    await sleep(2200); // mid-sentence
+    const tStop = await ev("performance.now()");
+    await click('button[data-action="mic"]');
+    await waitFor(`!${stateIs("listening")}`, 5000, "recording to end");
+    const after = await firstAfter("listening");
+    const clipLeft = Math.round(dur - (tStop - (await ev("window.__clipStart"))));
+    step(`manual STOP ended the recording ${Math.round(after[1] - tStop)} ms after the tap (speech still playing, ${clipLeft} ms left)`,
+      ["uploading", "transcribing"].includes(after[0]) && after[1] - tStop < 500 && clipLeft > 1000, JSON.stringify(after));
+
+    await waitFor(stateIs("transcribing", "thinking", "generating_audio"), 20000, "working");
+    const uploads = await ev("window.__voices.length");
+    await ev(`document.querySelector('button[data-action="mic"]').click(), 1`, true);
+    await sleep(700);
+    await shot("ctl-3-thinking");
+    step("while working, tapping the microphone starts nothing",
+      (await ev(`document.querySelector('button[data-action="mic"]').disabled`)) && (await ev("window.__voices.length")) === uploads && !(await ev(stateIs("listening"))));
+
+    await waitFor(stateIs("speaking", "error"), 400000, "speaking");
+    if (await ev(stateIs("error"))) throw new Error("answer failed: " + (await ev(`document.querySelector('[role="alert"]')?.innerText ?? ""`)));
+    await sleep(1500);
+    await shot("ctl-4-speaking");
+    step("speaking: microphone shows TAP TO INTERRUPT", (await hint()) === "TAP TO INTERRUPT", await hint());
+    const heardFirst = (await ev(`document.querySelector("footer p")?.innerText ?? ""`)).toLowerCase();
+    await ev(`(() => { window.__pausedAt = 0; const p = HTMLMediaElement.prototype.pause; HTMLMediaElement.prototype.pause = function () { if (!window.__pausedAt) window.__pausedAt = performance.now(); return p.call(this); }; return 1; })()`);
+    await loadClip("q_en.wav");
+    await ev(`window.__states.length = 0`);
+    const tInt = await ev("performance.now()");
+    await click('button[data-action="mic"]');
+    await waitFor(stateIs("listening"), 3000, "listening after interrupt");
+    const listenAt = await ev(`window.__states.find(([x]) => x === "listening")?.[1] ?? 0`);
+    const pausedAt = await ev("window.__pausedAt");
+    const stillPlaying = await ev(`[...document.querySelectorAll("audio")].some((a) => !a.paused)`);
+    step(`tapping during the answer stopped the voice after ${Math.round(pausedAt - tInt)} ms and listened after ${Math.round(listenAt - tInt)} ms`,
+      pausedAt > 0 && pausedAt - tInt < 300 && listenAt - tInt < 1500 && !stillPlaying, `first answer was for: ${heardFirst.slice(0, 80)}`);
+    await sleep(300);
+    await ev(`window.__fakeMic.play("q_en.wav")`);
+    await waitFor(`!${stateIs("listening")}`, 20000, "second question recorded");
+    await waitFor(stateIs("speaking", "idle", "completed", "error"), 240000, "second answer");
+    const heard2 = (await ev(`document.querySelector("footer p")?.innerText ?? ""`)).toLowerCase();
+    step("the new question is answered right after the interruption", (await ev(stateIs("speaking", "idle", "completed"))) && heard2.includes("atom"), heard2.slice(0, 120));
+    await waitFor(stateIs("idle", "completed"), 240000, "answer finished");
+    const errors = await ev("window.__errors");
+    step("no page errors", !errors.length, JSON.stringify(errors));
+    throw Object.assign(new Error("done"), { done: true });
+  }
+
+  if (FLOW === "fit") {
+    // Screen fit: every control inside the visible area, no scrolling, at several tablet sizes, with and without the
+    // enclosure's margins (calibration). The eyes stay centred horizontally.
+    const CHECK = `(() => {
+      const st = getComputedStyle(document.documentElement);
+      const px = (v, ref) => { const d = document.createElement("div"); d.style.cssText = "position:fixed;visibility:hidden;width:" + v; document.body.append(d); const w = d.getBoundingClientRect().width; d.remove(); return w; };
+      const frame = document.querySelector("main") ? document.body.getBoundingClientRect() : null;
+      const pad = getComputedStyle(document.body);
+      const box = { left: parseFloat(pad.paddingLeft), top: parseFloat(pad.paddingTop), right: innerWidth - parseFloat(pad.paddingRight), bottom: innerHeight - parseFloat(pad.paddingBottom) };
+      const sel = { back: '[data-action="switch-robot"]', name: "main h1", eyes: "svg[data-state]", mic: 'button[data-action="mic"]', hint: "[data-mic-hint]", footer: "main > footer", language: 'header [role="radiogroup"]' };
+      const outside = [], at = {};
+      for (const [k, q] of Object.entries(sel)) {
+        const el = document.querySelector(q); if (!el) { outside.push(k + " missing"); continue; }
+        const b = el.getBoundingClientRect(); at[k] = [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)];
+        if (b.left < box.left - 1 || b.right > box.right + 1 || b.top < box.top - 1 || b.bottom > box.bottom + 1) outside.push(k);
+      }
+      const e = document.querySelector("svg[data-state]").getBoundingClientRect();
+      const centreOff = Math.round((e.left + e.right) / 2 - (box.left + box.right) / 2);
+      const scroll = document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1 || document.body.scrollHeight > document.body.clientHeight + 1;
+      const bg = getComputedStyle(document.documentElement).backgroundColor + " / " + getComputedStyle(document.body).backgroundColor;
+      return { box: [Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom)], outside, scroll, centreOff, eyes: Math.round(e.width), bg, at };
+    })()`;
+    await click('[data-robot-select="boy"]');
+    await waitFor(stateIs("idle"), 20000, "ready");
+    const sizes = (process.env.UI_FIT_SIZES ?? "1280x800,1340x800,1024x600,1194x834,1920x1200,800x1280").split(",");
+    for (const fit of [null, { top: 4, right: 3, bottom: 6, left: 3 }]) {
+      await ev(fit ? `localStorage.setItem("robot.screenFit", ${JSON.stringify(JSON.stringify(fit))}), 1` : `localStorage.removeItem("robot.screenFit"), 1`);
+      for (const size of sizes) {
+        const [w, h] = size.split("x").map(Number);
+        await send("browsingContext.setViewport", { context, viewport: { width: w, height: h } });
+        await send("browsingContext.reload", { context, wait: "complete" });
+        await waitFor(stateIs("idle"), 20000, "ready after resize");
+        await sleep(700);
+        const g = await ev(CHECK);
+        const name = `fit-${size}${fit ? "-enclosure" : ""}`;
+        await shot(name);
+        step(`${size}${fit ? " with enclosure margins 4/3/6/3 %" : ""}: all controls visible, eyes ${g.eyes}px, ${g.centreOff} px off centre`,
+          !g.outside.length && !g.scroll && Math.abs(g.centreOff) <= 2 && g.bg.split(" / ").every((c) => c === "rgb(8, 14, 29)"), JSON.stringify({ outside: g.outside, scroll: g.scroll, box: g.box, bg: g.bg }));
+      }
+    }
+    await ev(`localStorage.removeItem("robot.screenFit"), 1`);
+    // Calibration screen (a fresh page load, so it starts from no margins)
+    await send("browsingContext.setViewport", { context, viewport: { width: 1280, height: 800 } });
+    await send("browsingContext.reload", { context, wait: "complete" });
+    await waitFor(stateIs("idle"), 20000, "ready");
+    await ev(`location.hash = "fit", 1`);
+    await waitFor(`!!document.querySelector("[data-screen-fit]")`, 10000, "calibration screen");
+    for (const b of ["top+", "top+", "bottom+", "bottom+", "bottom+", "left+", "right+"]) await click(`[data-fit="${b}"]`);
+    await sleep(300);
+    await shot("fit-calibration");
+    await click("[data-fit-save]");
+    await sleep(300);
+    const saved = await ev(`localStorage.getItem("robot.screenFit")`);
+    const pad = await ev(`(() => { const p = getComputedStyle(document.body); return [p.paddingTop, p.paddingRight, p.paddingBottom, p.paddingLeft].map((v) => Math.round(parseFloat(v))); })()`);
+    step("calibration: Save keeps the margins on the tablet and applies them at once", saved === JSON.stringify({ top: 1, right: 0.5, bottom: 1.5, left: 0.5 }) && pad[0] === 8 && pad[2] === 12 && !(await ev(`!!document.querySelector("[data-screen-fit]")`)), `${saved} padding ${pad}`);
+    await ev(`localStorage.removeItem("robot.screenFit"), 1`);
+    throw Object.assign(new Error("done"), { done: true });
+  }
+
   if (FLOW === "vad") {
     const manifest = JSON.parse(readFileSync(join(clipsDir, "manifest.json"), "utf8"));
     await click('[data-robot-select="boy"]');
@@ -342,7 +477,8 @@ try {
 
     await speak("v_normal", "1-2. normal question", ["france"]);
     await speak("v_pause1", "3. 1 s pause, then more speech", ["moon", "earth"]);
-    await speak("v_pause15", "4. 1.5 s pause, then more speech", ["moon", "earth"]);
+    // "from" proves the part after the pause was recorded (Whisper sometimes hears "earth" as "birth").
+    await speak("v_pause15", "4. 1.5 s pause, then more speech", ["moon", "from"]);
     await speak("v_multi", "5. three sentences, 0.7 s and 1.2 s pauses", ["question", "lanka", "largest"]);
 
     const silent = async (label) => {
@@ -375,30 +511,34 @@ try {
     throw Object.assign(new Error("done"), { done: true });
   }
 
-  // 3. Boy Robot
+  // 3. Cara (first card)
   await click('[data-robot-select="boy"]');
   await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-robot") === "boy" && document.body.innerText.includes("Online") === false`, 20000, "boy screen");
   await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-state") === "idle"`, 20000, "boy ready");
   await sleep(800);
   await shot("boy-1-ready");
-  step("Boy Robot screen (cyan eyes + mic)", true, `layout fits screen: ${await layoutOk()}`);
+  step("Cara screen (cyan eyes + mic, name shown)", await ev(`document.body.innerText.includes("Cara")`), `layout fits screen: ${await layoutOk()}`);
   const boyEn = await ask("boy", "q_en.wav", "Boy, English");
-  step("Boy Robot English answer", Boolean(boyEn.caption), JSON.stringify(boyEn));
+  step("Cara answers chemistry (female voice)", Boolean(boyEn.caption) && boyEn.voice === "cara" && boyEn.hz > 160 && !boyEn.caption.includes("please ask"), JSON.stringify(boyEn));
+  const boyBudget = await ask("boy-budget", "q_en_budget.wav", "Boy, budget");
+  step("Cara: a budget question is sent to Mira", boyBudget.voice === "cara" && boyBudget.caption.includes("please ask Mira."), JSON.stringify(boyBudget));
   const boyTa = await ask("boy-ta", "q_ta.wav", "Boy, Tamil");
-  step("Boy Robot Tamil answer (male voice)", boyTa.voice === "male" && boyTa.hz > 0 && boyTa.hz < 175, JSON.stringify(boyTa));
+  step("Cara: a Tamil question gets only the English-only sentence (female voice)", boyTa.voice === "cara" && boyTa.hz > 175 && boyTa.caption.includes("Sorry, I can only answer questions in English. Please ask me in English."), JSON.stringify(boyTa));
 
-  // 4. Girl Robot (switch with the back button)
+  // 4. Mira (switch with the back button)
   await click('button[data-action="switch-robot"]');
   await waitFor(`!!document.querySelector("[data-robot-select]")`, 10000, "selection again");
   await click('[data-robot-select="girl"]');
   await waitFor(`document.querySelector("svg[data-state]")?.getAttribute("data-robot") === "girl"`, 10000, "girl screen");
   await sleep(800);
   await shot("girl-1-ready");
-  step("Girl Robot screen (purple/pink eyes + mic)", true, `layout fits screen: ${await layoutOk()}`);
+  step("Mira screen (blue eyes + mic, name shown)", await ev(`document.body.innerText.includes("Mira")`), `layout fits screen: ${await layoutOk()}`);
   const girlTa = await ask("girl", "q_ta.wav", "Girl, Tamil");
-  step("Girl Robot Tamil answer (female voice)", girlTa.voice === "female" && girlTa.hz > 175, JSON.stringify(girlTa));
+  step("Mira: a Tamil question gets only the English-only sentence (female voice)", girlTa.voice === "mira" && girlTa.hz > 175 && girlTa.caption.includes("Sorry, I can only answer questions in English. Please ask me in English."), JSON.stringify(girlTa));
   const girlEn = await ask("girl-en", "q_en.wav", "Girl, English");
-  step("Girl Robot English answer (female voice)", girlEn.voice === "female" && girlEn.hz > 160, JSON.stringify(girlEn));
+  step("Mira: a chemistry question is sent to Cara (female voice)", girlEn.voice === "mira" && girlEn.hz > 160 && girlEn.caption.includes("For Chemistry, please ask Cara."), JSON.stringify(girlEn));
+  const girlBudget = await ask("girl-budget", "q_en_budget.wav", "Girl, budget");
+  step("Mira answers the 2027 budget from her documents (female voice)", girlBudget.voice === "mira" && girlBudget.hz > 160 && /health/i.test(girlBudget.caption) && !girlBudget.caption.includes("please ask"), JSON.stringify(girlBudget));
 
   // 5. Error state: a tone (not speech) gets past the tablet's silence check; speech recognition finds no words.
   await loadClip("tone.wav");

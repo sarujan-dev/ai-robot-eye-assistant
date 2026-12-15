@@ -3,10 +3,10 @@ import { z } from "zod";
 import type { AppContext } from "../context.js";
 import { sessionOf } from "../middleware/auth.js";
 import { AppError } from "../middleware/errors.js";
-import { LANGUAGE_CHOICES, VOICES } from "../services/types.js";
+import { LANGUAGE_CHOICES, robotOf, VOICES } from "../services/types.js";
 
 const IdempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/);
-const SubmitFields = z.object({ language: z.enum(LANGUAGE_CHOICES).default("auto"), voice: z.enum(VOICES).optional() });
+const SubmitFields = z.object({ language: z.enum(LANGUAGE_CHOICES).default("auto"), voice: z.enum(VOICES).optional().transform((v) => robotOf(v)) });
 /** Diagnostics only (why the tablet stopped recording); ignored if missing or malformed. */
 const StopInfo = z.object({
   stopReason: z.enum(["silence", "no_speech", "max_duration", "manual"]),

@@ -47,12 +47,12 @@ describe("hands-free text", () => {
     for (const c of ["kws_unavailable", "kws_failed", "mic_lost", "paused_hidden", "no_question"]) expect(d.errors[c]).toBeTruthy();
   });
 
-  it("uses the owner's greeting texts, identical to the backend's", async () => {
+  it("the greeting after the wake word comes from the server, with the robot's name", async () => {
     const { readFileSync } = await import("node:fs");
-    const backend = readFileSync(join(__dirname, "../../backend/src/services/greetingService.ts"), "utf8");
-    for (const lang of ["en", "ta", "si"] as const) expect(backend).toContain(`"${dictionaries[lang].greeting}"`);
-    expect(dictionaries.ta.greeting).toBe("வணக்கம்! நான் உங்களுக்கு எப்படி உதவலாம்?");
-    expect(dictionaries.si.greeting).toBe("ආයුබෝවන්! මම ඔබට උදව් කරන්නේ කෙසේද?");
+    const persona = readFileSync(join(__dirname, "../../backend/src/services/robotPersona.ts"), "utf8");
+    expect(persona).toContain("Hello! I'm ${n}. What would you like to learn today?");
+    expect(dictionaries.en.robot.boy).toBe("Cara");
+    expect(dictionaries.en.robot.girl).toBe("Mira");
   });
 
   it("fills in the wake phrase", async () => {

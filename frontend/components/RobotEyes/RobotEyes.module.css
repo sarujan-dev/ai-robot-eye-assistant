@@ -1,201 +1,208 @@
 /*
- * Robot eyes from the Stitch design. Colours per robot (data-robot) and per state (data-state).
- * Only opacity and transforms animate, so it stays smooth on tablets.
+ * Cara's and Mira's LED eyes. Colours per robot (data-robot: "boy" = Cara, "girl" = Mira) and per state
+ * (data-state). Only opacity, transforms and stroke properties animate, so it stays light on tablets.
+ * The "cheek" is a mask shape below each eye: raising it cuts the eye's lower edge into a curve (a smile).
  */
 .eyes {
   --level: 0;
-  /* Fills its box; the drawing keeps its shape (viewBox) and stays centred when the box is shrunk. */
+  --lx: 0px;
+  --ly: 0px;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
+/* Cara: turquoise and cyan */
 .eyes[data-robot="boy"] {
-  --e-ring: #0ea5e9;
-  --e-iris: #00e5ff;
-  --e-iris-mid: #00e5ff;
-  --e-iris-hi: #c3f5ff;
+  --e-core: #e6fffb;
+  --e-iris: #2ee6d6;
+  --e-deep: #0b6f7a;
+  --e-ring: #00e5ff;
+  --e-glow: #22d3ee;
+  --e-lash: #7df9ff;
 }
+/* Mira: sky blue and soft cyan */
 .eyes[data-robot="girl"] {
-  --e-ring: #c084fc;
-  --e-iris: #f472b6;
-  --e-iris-mid: #f472b6;
-  --e-iris-hi: #ffe6ee;
+  --e-core: #eaf6ff;
+  --e-iris: #60a5fa;
+  --e-deep: #1d4ed8;
+  --e-ring: #38bdf8;
+  --e-glow: #3b82f6;
+  --e-lash: #a5f3fc;
 }
 
-.mount {
-  fill: #2c3650;
-  stroke: #4a5568;
-  stroke-width: 1.5;
-  transition: stroke 0.18s ease-out;
-}
-.chassis {
-  stroke: #334155;
-  stroke-width: 2;
-  transition: stroke 0.18s ease-out;
-}
-.dashed {
-  fill: #0d1322;
-  stroke: #475569;
-  stroke-width: 1.5;
-  stroke-dasharray: 18 6;
+.halo {
+  opacity: 0.7;
   transform-box: fill-box;
   transform-origin: center;
-  transition: stroke 0.18s ease-out;
+  transition: opacity 0.3s ease-out;
 }
-.ring {
+.lashes path {
+  fill: none;
+  stroke: var(--e-lash);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 3px var(--e-glow));
+  transition: opacity 0.3s ease-out;
+}
+.lid {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.09s ease-in;
+}
+.ringOuter {
   fill: none;
   stroke: var(--e-ring);
-  stroke-width: 2.5;
-  stroke-opacity: 0.8;
-  transition: stroke-width 0.18s ease-out, stroke-opacity 0.18s ease-out;
-}
-.well {
-  fill: #070b14;
-  stroke: #334155;
   stroke-width: 1.5;
+  stroke-opacity: 0.45;
 }
-.aperture {
-  fill: #0b1120;
-  stroke: #1e293b;
-  stroke-width: 2;
+.ring {
+  fill: #050a16;
+  stroke: var(--e-ring);
+  stroke-width: 4;
+  stroke-opacity: 0.9;
+  filter: drop-shadow(0 0 6px var(--e-glow));
+  transition: stroke-width 0.25s ease-out, stroke-opacity 0.25s ease-out;
 }
-.breath {
-  opacity: 0.85;
-  transition: opacity 0.28s;
+/* Mira: LED-segment rings */
+.eyes[data-robot="girl"] .ring {
+  stroke-dasharray: 9 3.15;
+  stroke-width: 5;
+}
+.eyes[data-robot="girl"] .ringOuter {
+  stroke-dasharray: 2 6;
+  stroke-width: 2.5;
+}
+.spinner {
+  fill: none;
+  stroke: var(--e-core);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 60 355;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 0.3s ease-out;
+}
+.look {
+  transform: translate(var(--lx), var(--ly));
+  transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1);
 }
 .iris {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 .irisRing {
-  fill: #070b14;
-  stroke: var(--e-iris);
-  stroke-width: 6;
-  transition: stroke-width 0.18s ease-out;
-}
-.irisHi {
   fill: none;
-  stroke: var(--e-iris-hi);
-  stroke-width: 2;
-  stroke-opacity: 0.85;
+  stroke: var(--e-core);
+  stroke-width: 1.5;
+  stroke-opacity: 0.55;
+}
+.eyes[data-robot="girl"] .irisRing {
+  stroke-dasharray: 5 5.68;
+  stroke-width: 4;
+  stroke-opacity: 0.4;
 }
 .pupil {
-  fill: #050811;
-}
-.reflection {
-  fill: #ffffff;
-  fill-opacity: 0.16;
+  fill: #050a16;
 }
 .glint {
   fill: #ffffff;
-  fill-opacity: 0.35;
+  fill-opacity: 0.9;
 }
-.errorX {
-  stroke: #ffb2b8;
-  stroke-width: 3;
-  stroke-linecap: round;
-  opacity: 0;
+.glintSmall {
+  fill: #ffffff;
+  fill-opacity: 0.7;
 }
-
-/* Ready: calm, breathing glow, occasional blink of the lens */
-.eyes[data-state="idle"] .breath,
-.eyes[data-state="completed"] .breath,
-.eyes[data-state="waiting_wake"] .breath {
-  animation: breath 3.5s infinite ease-in-out;
-}
-.eyes[data-state="idle"] .iris,
-.eyes[data-state="completed"] .iris,
-.eyes[data-state="waiting_wake"] .iris {
-  animation: blink 4.2s infinite ease-in-out;
+.cheek {
+  transform: translateY(48px);
+  transition: transform 0.45s cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Listening: bright rings, the lens opens with the voice */
-.eyes[data-state="listening"] .mount,
-.eyes[data-state="speaking"] .mount,
-.eyes[data-state="wake_detected"] .mount {
-  stroke: var(--e-iris);
+/* Blink: the eye closes to a line for a moment (set by a timer, see RobotEyes.tsx) */
+.eyes[data-blink] .lid {
+  transform: scaleY(0.06);
 }
-.eyes[data-state="listening"] .chassis,
-.eyes[data-state="speaking"] .chassis {
-  stroke: var(--e-ring);
+
+/* Ready: calm glow, smiling softly */
+.eyes[data-state="idle"] .halo,
+.eyes[data-state="completed"] .halo,
+.eyes[data-state="waiting_wake"] .halo {
+  animation: breath 4s infinite ease-in-out;
 }
-.eyes[data-state="listening"] .dashed,
-.eyes[data-state="speaking"] .dashed {
-  stroke: var(--e-iris);
+.eyes[data-state="idle"] .cheek,
+.eyes[data-state="completed"] .cheek,
+.eyes[data-state="waiting_wake"] .cheek {
+  transform: translateY(16px);
+}
+
+/* Listening: brighter, pulsing, the iris opens with the voice */
+.eyes[data-state="listening"] .halo {
+  opacity: 1;
+  animation: pulse 1.3s infinite ease-in-out;
 }
 .eyes[data-state="listening"] .ring {
-  stroke: var(--e-iris);
-  stroke-width: 3;
+  stroke-width: 6;
   stroke-opacity: 1;
 }
-.eyes[data-state="listening"] {
-  --e-iris-mid: var(--e-iris-hi);
-}
-.eyes[data-state="listening"] .breath {
+.eyes[data-state="listening"] .lashes path {
   opacity: 1;
-}
-.eyes[data-state="listening"] .irisRing {
-  stroke-width: 7;
 }
 .eyes[data-state="listening"] .iris {
-  transform: scale(calc(1.04 + var(--level) * 0.3));
-}
-
-/* Working (sending, transcribing, thinking, preparing the voice): the lenses scan side to side */
-.eyes[data-state="uploading"] .iris,
-.eyes[data-state="transcribing"] .iris,
-.eyes[data-state="thinking"] .iris,
-.eyes[data-state="generating_audio"] .iris,
-.eyes[data-state="starting"] .iris {
-  animation: scan 2.2s infinite ease-in-out;
-}
-.eyes[data-state="uploading"] .dashed,
-.eyes[data-state="transcribing"] .dashed,
-.eyes[data-state="thinking"] .dashed,
-.eyes[data-state="generating_audio"] .dashed,
-.eyes[data-state="starting"] .dashed {
-  animation: turn 6s infinite linear;
-}
-.eyes[data-state="thinking"] .breath,
-.eyes[data-state="generating_audio"] .breath {
-  animation: breath 1.4s infinite ease-in-out;
-}
-
-/* Speaking: the glow follows the robot's voice */
-.eyes[data-state="speaking"] .ring {
-  stroke: var(--e-iris);
-  stroke-opacity: 1;
-}
-.eyes[data-state="speaking"] .breath {
-  opacity: calc(0.6 + var(--level) * 0.4);
+  transform: scale(calc(1.06 + var(--level) * 0.25));
 }
 .eyes[data-state="wake_detected"] .iris {
-  transform: scale(1.08);
+  transform: scale(1.1);
 }
 
-/* Error: red rings, crossed lenses */
+/* Sending and transcribing: a quick LED arc around the ring */
+.eyes[data-state="uploading"] .spinner,
+.eyes[data-state="transcribing"] .spinner,
+.eyes[data-state="starting"] .spinner {
+  opacity: 0.9;
+  animation: turn 0.9s infinite linear;
+}
+
+/* Thinking and preparing the voice: slow rotating arcs, eyes look up thoughtfully, gentle pulse */
+.eyes[data-state="thinking"] .spinner,
+.eyes[data-state="generating_audio"] .spinner {
+  opacity: 0.9;
+  stroke-dasharray: 40 64;
+  animation: turn 2.4s infinite linear;
+}
+.eyes[data-state="thinking"] .look,
+.eyes[data-state="generating_audio"] .look {
+  transform: translate(6px, -9px);
+}
+.eyes[data-state="thinking"] .halo,
+.eyes[data-state="generating_audio"] .halo {
+  animation: breath 1.6s infinite ease-in-out;
+}
+
+/* Speaking: smiling eyes, the glow follows the voice */
+.eyes[data-state="speaking"] .cheek {
+  transform: translateY(-10px);
+}
+.eyes[data-state="speaking"] .halo {
+  opacity: calc(0.55 + var(--level) * 0.45);
+}
+.eyes[data-state="speaking"] .ring {
+  stroke-opacity: 1;
+}
+
+/* Error: soft amber, eyes a little lowered (friendly, not alarming) */
 .eyes[data-state="error"] {
-  --e-ring: #dd3356;
-  --e-iris: #dd3356;
-  --e-iris-mid: #91002d;
-  --e-iris-hi: #ffb2b8;
+  --e-core: #fff4d6;
+  --e-iris: #fbbf24;
+  --e-deep: #92400e;
+  --e-ring: #f59e0b;
+  --e-glow: #f59e0b;
+  --e-lash: #fde68a;
 }
-.eyes[data-state="error"] .chassis,
-.eyes[data-state="error"] .ring {
-  stroke: #ffb2b8;
-}
-.eyes[data-state="error"] .dashed {
-  stroke: #dd3356;
-}
-.eyes[data-state="error"] .breath,
-.eyes[data-state="error"] .irisHi,
-.eyes[data-state="error"] .pupil {
-  opacity: 0;
-}
-.eyes[data-state="error"] .errorX {
-  opacity: 1;
+.eyes[data-state="error"] .lid {
+  transform: scaleY(0.72) translateY(10px);
 }
 
 /* Off / paused: dim */
@@ -206,16 +213,12 @@
 }
 
 @keyframes breath {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 1; }
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
 }
-@keyframes blink {
-  0%, 91%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.08); }
-}
-@keyframes scan {
-  0%, 100% { transform: translateX(-6px); }
-  50% { transform: translateX(6px); }
+@keyframes pulse {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
 }
 @keyframes turn {
   to { transform: rotate(360deg); }

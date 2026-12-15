@@ -66,6 +66,7 @@ function setup(chemOpts: Parameters<typeof fakeChemistry>[0] = {}) {
     history: async (sessionId) => [{ role: "user" as const, text: `history of ${sessionId}`, language: "en" as const }],
     chemistry: chem.client,
     onChemistry: (x) => audits.push(x),
+    topicsOnly: false, // general questions: the earlier general assistant (Cara/Mira: tests/robots.test.ts)
   });
   const claudeCalls = () =>
     readFileSync(join(workdir, "calls.jsonl"), "utf8")
@@ -187,7 +188,7 @@ describe("chemistry answer length", () => {
 
 describe("tourism and budget collections", () => {
   const KPASS: ChemPassage[] = [{ chunkId: 41, title: "Budget, Economic and Fiscal Position Report 2027", page: 31, section: null, score: 0.9 }];
-  function setupK(opts: { search?: boolean; sufficient?: boolean } = {}) {
+  function setupK(opts: { search?: boolean; sufficient?: boolean; answerLanguage?: "en" | "ta"; topicsOnly?: boolean } = {}) {
     const workdir = mkdtempSync(join(tmpdir(), "claude-know-"));
     const calls: Array<{ fn: string; input: unknown }> = [];
     const queries: string[] = [];
@@ -200,15 +201,16 @@ describe("tourism and budget collections", () => {
           calcToolsAllowed: false, lookupAllowed: false, system: "BUDGET OR TOURISM. Reply in English.",
           context: "\n<knowledge_sources>\n[1] Source: Budget, Economic and Fiscal Position Report 2027, page 31, status: proposed\nThe deficit is 4.5 percent of GDP.\n</knowledge_sources>",
           timings: { embedMs: 9, searchMs: 1 },
+          ...(opts.answerLanguage ? { answerLanguage: opts.answerLanguage } : {}),
         } as ChemPrepared;
       },
       async calculate() { throw new Error("not used"); },
       async validate(answer, passages, calculation, _signal, o) {
-        calls.push({ fn: "validate", input: { answer, route: o?.route, final: o?.final } });
+        calls.push({ fn: "validate", input: { answer, route: o?.route, final: o?.final, ...(o?.language && o.language !== "en" ? { language: o.language } : {}) } });
         const bad = /980/.test(answer) ? ["980"] : [];
         let text = answer;
         if (o?.final && bad.length) text = answer.replace(/\s*Education gets[^.]*\./, "");
-        text = text.replace(/\s*\[\d+\]/g, "") + ` Source: ${passages[0]!.title}, page ${passages[0]!.page}.`;
+        text = text.replace(/\s*\[\d+\]/g, "") + (o?.language === "ta" ? ` ஆதாரம்: நிதி நிலை அறிக்கை, பக்கம் ${passages[0]!.page}.` : ` Source: ${passages[0]!.title}, page ${passages[0]!.page}.`);
         return { answer: text, cited: [{ title: passages[0]!.title, page: 31, chunkId: 41 }], calculationStated: null, warnings: o?.final && bad.length ? ["figures removed"] : [], ungrounded: o?.final ? [] : bad };
       },
     };
@@ -219,9 +221,10 @@ describe("tourism and budget collections", () => {
       chemistry: client, onChemistry: (x) => audits.push(x),
       ...(opts.search ? { search: new WebSearchService({ provider, timeoutMs: 1000, maxResults: 5, cacheTtlSeconds: 0 }) } : {}),
       today: () => "2026-12-14",
+      topicsOnly: opts.topicsOnly ?? false,
     });
     const claudeCalls = () => readFileSync(join(workdir, "calls.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { stdin: string });
-    const ask = (q: string, sessionId = "s1") => a.answer({ sessionId, requestId: `r-${sessionId}`, question: q, language: "en" }, never);
+    const ask = (q: string, sessionId = "s1", language: "en" | "ta" = "en") => a.answer({ sessionId, requestId: `r-${sessionId}`, question: q, language }, never);
     return { ask, calls, queries, audits, claudeCalls };
   }
 
@@ -232,6 +235,14 @@ describe("tourism and budget collections", () => {
     expect(r.language).toBe("en");
     expect(t.calls.filter((c) => c.fn === "validate").map((c) => c.input)).toEqual([{ answer: "The 2027 deficit is estimated at 4.5 percent of GDP [1].", route: "budget", final: false }]);
     expect(t.claudeCalls()).toHaveLength(1);
+  });
+
+  it("a budget question asked in Tamil is answered in Tamil, with its source line in Tamil", async () => {
+    const t = setupK({ answerLanguage: "ta" });
+    const r = await t.ask("2027 வரவு செலவுத் திட்டத்தின் பற்றாக்குறை என்ன?", "s1", "ta");
+    expect(r.language).toBe("ta");
+    expect(r.text).toMatch(/ஆதாரம்: நிதி நிலை அறிக்கை, பக்கம் 31\.$/);
+    expect(t.calls.filter((c) => c.fn === "validate").map((c) => (c.input as { language?: string }).language)).toEqual(["ta"]);
   });
 
   it("a figure that is not in the passages makes Claude answer once more; the corrected answer is used", async () => {

@@ -57,6 +57,14 @@ const EnvSchema = z.object({
   CLAUDE_MODEL: z.string().regex(/^[a-z0-9.\-\[\]]+$/i).default("sonnet"),
   /** "off": answers fail honestly with not_ready (e.g. tests, or no CLI login on this machine). */
   CLAUDE_ENABLED: z.enum(["on", "off"]).default("on"),
+  /** "on": Cara and Mira answer only Chemistry, Budget 2027 and Eastern Province tourism (local documents, no web). */
+  ROBOT_TOPICS_ONLY: z.enum(["on", "off"]).default("on"),
+  /** "on": Cara answers only Chemistry; Mira only the National Budget 2027 and Eastern Province tourism. */
+  ROBOT_TOPIC_SPLIT: z.enum(["on", "off"]).default("on"),
+  /** "on": only English questions are answered; Tamil/Sinhala questions get one English sentence. */
+  ROBOT_ENGLISH_ONLY: z.enum(["on", "off"]).default("on"),
+  /** Model for the one-word topic check of questions the topic router did not place. */
+  ROBOT_SCOPE_MODEL: z.string().regex(/^[a-z0-9.\-\[\]]+$/i).default("haiku"),
   /** "off": answers are text only (no voice output). */
   TTS_ENABLED: z.enum(["on", "off"]).default("on"),
   CLAUDE_MAX_HISTORY_TURNS: z.coerce.number().int().nonnegative().default(6),

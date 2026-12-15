@@ -21,7 +21,7 @@ export interface PipelineInput {
   audioPath: string;
   audioMime: string;
   languageHint: LanguageChoice;
-  /** Robot voice for the spoken answer (Boy Robot = male, Girl Robot = female); omitted = default voice. */
+  /** The robot (Cara or Mira): its name in the answers and its voice; omitted = Cara. */
   voice?: Voice;
 }
 
@@ -77,7 +77,7 @@ export interface SpeechRecognizer {
 
 export interface AnswerProvider {
   /** Phase 5: Claude Code CLI adapter. */
-  answer(input: { sessionId: string; requestId: string; question: string; language: Language }, signal: AbortSignal): Promise<{ text: string; language: Language; lesson?: Lesson; segments?: string[] }>;
+  answer(input: { sessionId: string; requestId: string; question: string; language: Language; robot?: Voice }, signal: AbortSignal): Promise<{ text: string; language: Language; lesson?: Lesson; segments?: string[] }>;
 }
 
 export interface SpeechSynthesizer {
@@ -130,7 +130,7 @@ export class StagedPipeline implements VoicePipeline {
 
     await hooks.stage("thinking", { transcript: t.text, language: t.language });
     const llmStart = Date.now();
-    const answer = await this.answerer.answer({ sessionId: input.sessionId, requestId: input.requestId, question: t.text, language: t.language }, signal);
+    const answer = await this.answerer.answer({ sessionId: input.sessionId, requestId: input.requestId, question: t.text, language: t.language, robot: input.voice ?? "cara" }, signal);
     const llmMs = Date.now() - llmStart;
     await hooks.metrics({ llmMs });
 
@@ -144,7 +144,7 @@ export class StagedPipeline implements VoicePipeline {
       try {
         const tts = this.tts;
         const segments = answer.lesson ? answer.segments : undefined;
-        const out = await gated(this.gates.tts, signal, () => tts.synthesize({ requestId: input.requestId, text: answer.text, language: answer.language, voice: input.voice, ...(segments ? { segments } : {}) }, signal));
+        const out = await gated(this.gates.tts, signal, () => tts.synthesize({ requestId: input.requestId, text: answer.text, language: answer.language, voice: input.voice ?? "cara", ...(segments ? { segments } : {}) }, signal));
         const { segmentStartsMs, ...file } = out;
         audio = file;
         if (segments && segmentStartsMs?.length === segments.length) starts = segmentStartsMs;

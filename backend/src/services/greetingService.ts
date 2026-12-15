@@ -1,12 +1,7 @@
 import type { Logger } from "pino";
 import type { Language, Voice } from "./types.js";
 
-/** What the robot says after "Hey Robot", in the tablet's selected language (texts chosen by the owner). */
-export const GREETINGS: Record<Language, string> = {
-  en: "Hello! How can I help you?",
-  ta: "வணக்கம்! நான் உங்களுக்கு எப்படி உதவலாம்?",
-  si: "ආයුබෝවන්! මම ඔබට උදව් කරන්නේ කෙසේද?",
-};
+import { greeting } from "./robotPersona.js";
 
 type Synthesize = (text: string, language: Language, signal: AbortSignal, voice?: Voice) => Promise<{ wav: Buffer }>;
 
@@ -28,13 +23,14 @@ export class GreetingService {
   }
 
   async get(language: Language, voice?: Voice): Promise<Buffer> {
-    const key = `${language}:${voice ?? "default"}`;
+    const robot: Voice = voice ?? "cara";
+    const key = `${language}:${robot}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
     if (!this.synthesize) throw new Error("tts disabled");
     let p = this.pending.get(key);
     if (!p) {
-      p = this.synthesize(GREETINGS[language], language, AbortSignal.timeout(30_000), voice).then(({ wav }) => {
+      p = this.synthesize(greeting(robot, language), language, AbortSignal.timeout(30_000), robot).then(({ wav }) => {
         this.cache.set(key, wav);
         return wav;
       });
@@ -47,8 +43,8 @@ export class GreetingService {
   /** Makes all greetings in the background at startup; failures are only logged (retried on demand). */
   prewarm(): void {
     if (!this.synthesize) return;
-    for (const lang of Object.keys(GREETINGS) as Language[]) {
-      this.get(lang).catch(() => this.log.warn({ language: lang }, "greeting audio not ready yet (voice service unavailable)"));
+    for (const lang of ["en", "ta", "si"] as Language[]) for (const robot of ["cara", "mira"] as Voice[]) {
+      this.get(lang, robot).catch(() => this.log.warn({ language: lang }, "greeting audio not ready yet (voice service unavailable)"));
     }
   }
 }

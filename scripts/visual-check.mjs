@@ -40,7 +40,7 @@ function tabletSecret(label) {
     execFileSync(join(ROOT, "tablet.sh"), ["enable", label], { env, stdio: "ignore" });
     out = execFileSync(join(ROOT, "tablet.sh"), ["rotate", label], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   }
-  return /Secret:\s+(\S+)/.exec(out)[1];
+  return /(?:Secret|Pairing code):\s+(\S+)/.exec(out)[1];
 }
 
 /** The question as the tablet microphone would hear it: Piper speech, then 4 s of silence (16-bit PCM WAV). */

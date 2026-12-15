@@ -100,6 +100,11 @@ def join_wavs(wavs: list[bytes], gap_ms: int) -> tuple[bytes, list[int], int]:
     return out.getvalue(), starts, round(frames_total * 1000 / params.framerate) if params else 0
 
 
+
+def robot_voice(voice: str | None) -> str | None:
+    """The robot whose voice speaks: older tablet apps sent "male"/"female", which now mean Cara/Mira (both female)."""
+    return {"male": "cara", "female": "mira"}.get(voice or "", voice)
+
 class ChemPrepareRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     language: str = "en"
@@ -132,6 +137,8 @@ class ChemValidateRequest(BaseModel):
     route: Literal["chemistry", "calculation", "unsafe", "tourism", "budget"] | None = None
     #: False on a first attempt: unsupported figures are reported so Claude can be asked once more.
     final: bool = True
+    #: Language of the answer ("ta": a Tamil budget answer gets its source line in Tamil).
+    language: Literal["en", "ta", "si"] = "en"
 
 
 class ChemLessonRequest(BaseModel):
@@ -150,8 +157,9 @@ class SynthesizeRequest(BaseModel):
     #: time of each part returned in X-Segment-Starts-Ms (comma-separated), so animation steps follow the voice.
     segments: list[str] | None = Field(default=None, min_length=1, max_length=12)
     language: str
-    #: Boy Robot = "male", Girl Robot = "female"; omitted = the language's default voice.
-    voice: Literal["male", "female"] | None = None
+    #: The robot ("cara", "mira"); omitted = the language's default voice. "male"/"female" (older tablet apps)
+    #: are accepted and mean Cara/Mira: both robots have female voices.
+    voice: Literal["cara", "mira", "male", "female"] | None = None
 
 
 def create_app(settings: Settings | None = None, *, load_models: bool = True) -> FastAPI:
@@ -250,7 +258,7 @@ def create_app(settings: Settings | None = None, *, load_models: bool = True) ->
 
     @app.post("/chem/validate")
     def chem_validate(body: ChemValidateRequest) -> JSONResponse:
-        return JSONResponse(chem.validate(body.answer, [p.model_dump() for p in body.passages], body.calculation, body.route, body.final))
+        return JSONResponse(chem.validate(body.answer, [p.model_dump() for p in body.passages], body.calculation, body.route, body.final, body.language))
 
     @app.post("/chem/visual/lesson")
     def chem_visual_lesson(body: ChemLessonRequest) -> JSONResponse:
@@ -277,7 +285,8 @@ def create_app(settings: Settings | None = None, *, load_models: bool = True) ->
         if sum(len(x) for x in parts) > MAX_TEXT_CHARS:
             return error(422, "text_too_long", "The text is too long to speak.")
         try:
-            speeches = [tts.synthesize(x, body.language, body.voice) for x in parts]
+            robot = robot_voice(body.voice)
+            speeches = [tts.synthesize(x, body.language, robot) for x in parts]
         except TTSError as exc:
             status = 503 if exc.code == "tts_unavailable" else 422 if exc.code in ("empty_text", "text_too_long") else 500
             return error(status, exc.code, exc.message)

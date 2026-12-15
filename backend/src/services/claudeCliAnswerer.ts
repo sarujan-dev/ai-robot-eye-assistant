@@ -6,7 +6,8 @@ import { PipelineError, type AnswerProvider } from "./pipeline.js";
 import { classifyQuestion, type QuestionKind } from "./questionRouter.js";
 import { SearchError, type SearchResponse, type WebSearchService } from "./webSearch.js";
 import { calcRequest, ChemistryUnavailable, LessonRejected, lookupRequest, type Calculation, type ChemistryAudit, type ChemistryClient, type ChemPrepared, type Lesson } from "./chemistry.js";
-import type { Language } from "./types.js";
+import { fixedReply, personaPreamble, robotTopics, SCOPE_SYSTEM, scopeLabel, screen, type FixedReply, type ScopeLabel } from "./robotPersona.js";
+import type { Language, RobotId } from "./types.js";
 
 const LANGUAGE_NAMES: Record<Language, string> = {
   en: "English",
@@ -49,7 +50,33 @@ export interface ClaudeCliOptions {
   chemistryVisual?: boolean;
   /** Longest chemistry answer (characters); explanations need more room than small talk. TTS accepts up to 1200. */
   chemistryMaxAnswerChars?: number;
+  /**
+   * Cara and Mira answer only Chemistry, Budget 2027 and Eastern Province tourism, from the local documents (default).
+   * Off: the earlier general assistant (any question, web search).
+   */
+  topicsOnly?: boolean;
+  /** Cara answers only Chemistry, Mira only the 2027 budget and tourism (ROBOT_TOPIC_SPLIT). Needs topicsOnly. */
+  topicSplit?: boolean;
+  /** Answer only questions asked in English; others get one short English sentence (ROBOT_ENGLISH_ONLY). */
+  englishOnly?: boolean;
+  /** Model for the one-word topic check of questions the router did not place (default: `model`). */
+  scopeModel?: string;
+  /** Called for every fixed reply and topic check (the question is not logged). */
+  onScope?: (audit: ScopeAudit) => void;
 }
+
+export interface ScopeAudit {
+  requestId: string;
+  /** "screen": a fixed reply chosen without Claude; "claude": the one-word topic check. */
+  by: "screen" | "claude";
+  label: FixedReply | ScopeLabel;
+  reply?: FixedReply;
+  ms?: number;
+}
+
+type KnowledgeRoute = "chemistry" | "budget" | "tourism";
+const SCOPE_ROUTE: Partial<Record<ScopeLabel, KnowledgeRoute>> = { CHEMISTRY: "chemistry", BUDGET: "budget", TOURISM: "tourism" };
+const SCOPE_REPLY: Partial<Record<ScopeLabel, FixedReply>> = { SMALLTALK: "greeting", UNCLEAR: "unclear", OTHER: "offTopic" };
 
 /**
  * Lockdown flags. The CLI runs as a plain text generator:
@@ -88,6 +115,7 @@ export type AnswerMode =
 export function systemPrompt(language: Language, mode: AnswerMode = { kind: "plain", canSearch: false }, today = new Date().toISOString().slice(0, 10)): string {
   const lines = [
     "You are the conversational AI assistant for a multilingual voice assistant: the voice of a friendly robot. Visitors speak to you through a tablet; your reply is shown on screen and read aloud.",
+    "You are the robot itself: speak in the first person (\"I\", \"my\"), never call yourself \"the robot\" or \"the assistant\".",
     `Today's date is ${today}.`,
     `Reply only in ${LANGUAGE_NAMES[language]}, even if the visitor mixes in English words.`,
     "Answer the question directly and naturally. Keep replies short: one to three sentences, under 60 words. Use plain sentences only: no markdown, lists, headings, emoji, links, URLs or code.",
@@ -220,17 +248,53 @@ export class ClaudeCliAnswerer implements AnswerProvider {
     await mkdir(this.opts.workdir, { recursive: true });
   }
 
-  async answer(input: { sessionId: string; requestId: string; question: string; language: Language }, signal: AbortSignal) {
+  async answer(input: { sessionId: string; requestId: string; question: string; language: Language; robot?: RobotId }, signal: AbortSignal) {
+    const robot = input.robot ?? "cara";
+    const topicsOnly = this.opts.topicsOnly ?? true;
+    const split = topicsOnly && (this.opts.topicSplit ?? false);
+    const reply = (kind: FixedReply) => ({ text: fixedReply(kind, robot, input.language, split), language: input.language });
+    if (this.opts.englishOnly && input.language !== "en") {
+      // A Tamil or Sinhala question is not answered: one English sentence, no Claude, no documents.
+      this.opts.onScope?.({ requestId: input.requestId, by: "screen", label: "englishOnly", reply: "englishOnly" });
+      return { text: fixedReply("englishOnly", robot, "en", split), language: "en" as const };
+    }
+    if (topicsOnly) {
+      // Privacy probes and attempts to change the rules, then pure small talk: fixed replies, no Claude.
+      const fixed = screen(input.question);
+      if (fixed) {
+        this.opts.onScope?.({ requestId: input.requestId, by: "screen", label: fixed, reply: fixed });
+        return reply(fixed);
+      }
+    }
     const history = await this.opts.history(input.sessionId, this.opts.maxHistoryTurns);
     const prompt = buildPrompt(history, input.question);
     const search = this.opts.search;
     const today = (this.opts.today ?? (() => new Date().toISOString().slice(0, 10)))();
     const ask = (mode: AnswerMode, extra = "") => this.run(prompt + extra, systemPrompt(input.language, mode, today), signal);
 
-    // Chemistry questions: local knowledge base and calculation tools first (no web search needed).
+    // Chemistry, budget and tourism questions: the local documents and calculation tools.
     if (this.opts.chemistry) {
-      const chem = await this.answerChemistry(input, prompt, signal);
-      if (chem) return chem;
+      const chem = await this.answerChemistry(input, prompt, signal, robot);
+      if (chem === "otherRobot") return reply("otherRobot");
+      if (chem !== "general" && chem !== "unavailable" && chem !== "web") return chem;
+      if (topicsOnly && chem === "unavailable") throw new PipelineError("llm_unavailable", "The assistant is not available right now.", true);
+    }
+
+    if (topicsOnly) {
+      // Not placed by the topic router (unusual wording, a follow-up, a misheard word): Claude only names the topic.
+      const t = performance.now();
+      const label = scopeLabel(await this.run(prompt, SCOPE_SYSTEM, signal, this.opts.scopeModel));
+      const route = SCOPE_ROUTE[label];
+      const fixed = SCOPE_REPLY[label];
+      this.opts.onScope?.({ requestId: input.requestId, by: "claude", label, ...(fixed ? { reply: fixed } : {}), ms: Math.round(performance.now() - t) });
+      if (route && !robotTopics(robot, split).includes(route)) return reply("otherRobot");
+      if (route && this.opts.chemistry) {
+        const chem = await this.answerChemistry(input, prompt, signal, robot, route);
+        if (chem === "unavailable") throw new PipelineError("llm_unavailable", "The assistant is not available right now.", true);
+        if (chem === "otherRobot") return reply("otherRobot");
+        if (chem !== "general" && chem !== "web") return chem;
+      }
+      return reply(fixed ?? "offTopic");
     }
 
     let raw: string;
@@ -284,31 +348,46 @@ export class ClaudeCliAnswerer implements AnswerProvider {
    * re-search of the books (LOOKUP). Returns null for non-chemistry questions or when the module is unavailable,
    * so the normal path answers instead. Chemistry answers are in English.
    */
-  private async answerChemistry(input: { requestId: string; question: string; language: Language }, prompt: string, signal: AbortSignal): Promise<AnswerWithLesson | null> {
+  private async answerChemistry(
+    input: { requestId: string; question: string; language: Language },
+    prompt: string,
+    signal: AbortSignal,
+    robot: RobotId,
+    forcedRoute?: KnowledgeRoute,
+  ): Promise<AnswerWithLesson | "general" | "unavailable" | "web" | "otherRobot"> {
     const chem = this.opts.chemistry!;
     const visual = Boolean(this.opts.chemistryVisual && chem.lesson);
+    const topicsOnly = this.opts.topicsOnly ?? true;
     const t0 = performance.now();
     let prep: ChemPrepared;
     try {
-      prep = await chem.prepare({ question: input.question, language: input.language, ...(visual ? { visual: true } : {}) }, signal);
+      prep = await chem.prepare({ question: input.question, language: input.language, ...(forcedRoute ? { route: forcedRoute } : {}), ...(visual ? { visual: true } : {}) }, signal);
     } catch (err) {
       if (signal.aborted) throw signal.reason;
       if (err instanceof ChemistryUnavailable) {
         this.opts.onChemistry?.({ requestId: input.requestId, route: "unavailable", sources: [], timings: {}, error: err.message });
-        return null;
+        return "unavailable";
       }
       throw err;
     }
-    if (prep.route === "general" || !prep.system || prep.context === undefined) return null;
+    if (prep.route === "general" || !prep.system || prep.context === undefined) return "general";
+    // The other robot's topic: no answer here (the documents were searched, but Claude is not asked).
+    const split = topicsOnly && (this.opts.topicSplit ?? false);
+    const topic = prep.route === "budget" || prep.route === "tourism" ? prep.route : "chemistry"; // calculation, unsafe: chemistry
+    if (!robotTopics(robot, split).includes(topic)) {
+      this.opts.onScope?.({ requestId: input.requestId, by: "screen", label: "otherRobot", reply: "otherRobot" });
+      return "otherRobot";
+    }
     // Tourism/budget: the local documents answer first. The web (official sources ranked first) is used only when
     // the person asks for the latest/current information, or (tourism only) the brochures have nothing relevant or
     // the question is about changeable facts (fees, opening hours). Budget questions the official documents do not
     // cover are answered locally: the robot says which official document is missing instead of quoting the news.
     const kind = classifyQuestion(input.question);
-    const toWeb = prep.route === "budget" ? kind === "news" || kind === "current" : prep.route === "tourism" && (kind !== "general" || prep.sufficient === false);
+    // Cara and Mira (topicsOnly) answer from the local documents only.
+    const toWeb = topicsOnly ? false : prep.route === "budget" ? kind === "news" || kind === "current" : prep.route === "tourism" && (kind !== "general" || prep.sufficient === false);
     if (toWeb && this.opts.search) {
       this.opts.onChemistry?.({ requestId: input.requestId, route: prep.route, sufficient: prep.sufficient, bestScore: prep.bestScore, sources: [], timings: { prepareMs: Math.round(performance.now() - t0) }, handedTo: "web_search" });
-      return null;
+      return "web";
     }
 
     const route = prep.route;
@@ -321,7 +400,7 @@ export class ClaudeCliAnswerer implements AnswerProvider {
 
     const askClaude = async (p: ChemPrepared) => {
       const t = performance.now();
-      const out = await this.run(prompt + "\n" + p.context, p.system!, signal);
+      const out = await this.run(prompt + "\n" + p.context, personaPreamble(robot, topicsOnly && (this.opts.topicSplit ?? false)) + p.system!, signal);
       claudeMs.push(Math.round(performance.now() - t));
       return out;
     };
@@ -392,12 +471,13 @@ export class ClaudeCliAnswerer implements AnswerProvider {
       // Tourism/budget: every figure must be in the passages. A first answer with figures that are not gets one
       // more Claude round naming them; whatever is still unsupported after that is removed by the validator.
       const knowledgeRoute = route === "tourism" || route === "budget";
-      let v = await chem.validate(raw, passages, calculation, signal, knowledgeRoute ? { route, final: false } : undefined);
+      const lang = prep.answerLanguage ?? "en";
+      let v = await chem.validate(raw, passages, calculation, signal, knowledgeRoute ? { route, final: false, language: lang } : undefined);
       if (knowledgeRoute && v.ungrounded?.length) {
         audit.ungroundedFirst = v.ungrounded;
         const fix = `\n\nYour previous answer contained figures that are not in the passages: ${v.ungrounded.join(", ")}. Answer again using only figures written in the passages, exactly as written; if a figure is not there, say the documents do not give it.`;
         raw = await askClaude({ ...prep, context: (prep.context ?? "") + fix });
-        v = await chem.validate(raw, passages, calculation, signal, { route, final: true });
+        v = await chem.validate(raw, passages, calculation, signal, { route, final: true, language: lang });
       }
       answer = v.answer;
       audit.cited = v.cited.map((c) => ({ title: c.title, page: c.page }));
@@ -412,18 +492,18 @@ export class ClaudeCliAnswerer implements AnswerProvider {
     this.opts.onChemistry?.(audit);
     // The validator's closing "Source: …" sentence must survive the length cap: shorten the explanation instead.
     const max = this.opts.chemistryMaxAnswerChars ?? 1100;
-    const m = /\s(Sources?: [^]*)$/.exec(answer);
+    const m = /\s((?:Sources?|ஆதாரம்): [^]*)$/.exec(answer);
     const source = m && audit.cited?.length ? m[1]! : "";
     const body = speakable(source ? answer.slice(0, m!.index) : answer, max - (source ? source.length + 1 : 0));
     const text = source && body ? `${body} ${source}` : body;
     if (!text) throw new PipelineError("llm_failed", "I couldn't come up with an answer. Please try again.", true);
-    return { text, language: "en" };
+    return { text, language: prep.answerLanguage ?? "en" };
   }
 
-  private async run(prompt: string, system: string, signal: AbortSignal): Promise<string> {
+  private async run(prompt: string, system: string, signal: AbortSignal, model?: string): Promise<string> {
     const { code, stdout, stderr } = await runCli({
       cliPath: this.opts.cliPath,
-      args: cliArgs(this.opts.model, system),
+      args: cliArgs(model ?? this.opts.model, system),
       cwd: this.opts.workdir,
       input: prompt,
       timeoutMs: this.opts.timeoutMs,

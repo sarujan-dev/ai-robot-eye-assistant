@@ -42,6 +42,8 @@ process.stdin.on("end", () => {
     return;
   }
 
+  // Topic check (Cara/Mira): one word, chosen in tests with a SCOPE:<LABEL> marker in the question.
+  if (system.includes("You classify one question")) return void out({ result: /SCOPE:(\w+)/.exec(input)?.[1] ?? "OTHER" });
   if (mode === "slow") return void setTimeout(() => out({ result: "late" }), 10_000);
   if (mode === "error") return void out({ subtype: "error_during_execution", is_error: true });
   if (mode === "garbage") return void process.stdout.write("not json");

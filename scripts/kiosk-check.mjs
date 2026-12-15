@@ -34,7 +34,7 @@ try {
   execFileSync(join(ROOT, "tablet.sh"), ["enable", tablet], { env, stdio: "ignore" });
   out = execFileSync(join(ROOT, "tablet.sh"), ["rotate", tablet], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 }
-const secret = /Secret:\s+(\S+)/.exec(out)[1];
+const secret = /(?:Secret|Pairing code):\s+(\S+)/.exec(out)[1];
 
 // Separate profile in the home folder (sandboxed browsers cannot use /tmp); never the user's own browser profile.
 const profile = mkdtempSync(join(homedir(), "re-kiosk-profile-"));

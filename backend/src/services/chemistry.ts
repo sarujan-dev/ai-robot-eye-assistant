@@ -44,6 +44,8 @@ const Prepared = z.object({
     .nullable()
     .optional(),
   context: z.string().optional(),
+  /** Language the answer is written in (budget questions asked in Tamil are answered in Tamil); default English. */
+  answerLanguage: z.enum(["en", "ta", "si"]).optional(),
   timings: z.record(z.string(), z.union([z.number(), z.boolean(), z.null()])).optional(),
 });
 export type ChemPrepared = z.infer<typeof Prepared>;
@@ -103,7 +105,7 @@ export class ChemistryUnavailable extends Error {}
 export interface ChemistryClient {
   prepare(input: { question: string; language: string; query?: string; calculation?: Calculation | null; route?: string; visual?: boolean }, signal: AbortSignal): Promise<ChemPrepared>;
   calculate(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Calculation>;
-  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal, opts?: { route?: string; final?: boolean }): Promise<ChemValidated>;
+  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal, opts?: { route?: string; final?: boolean; language?: string }): Promise<ChemValidated>;
   lesson?(input: { raw: string; template: string; level: string; question: string; passages: ChemPassage[]; calculation: Calculation | null; video: unknown }, signal: AbortSignal): Promise<ChemLessonResult>;
   videoFile?(videoId: string, signal: AbortSignal): Promise<{ path: string; sizeBytes: number; mimeType: string } | null>;
 }
@@ -146,7 +148,7 @@ export class HttpChemistryClient implements ChemistryClient {
     return this.post("/chem/calculate", { tool, args }, z.record(z.string(), z.unknown()), signal);
   }
 
-  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal, opts: { route?: string; final?: boolean } = {}) {
+  validate(answer: string, passages: ChemPassage[], calculation: Calculation | null | undefined, signal: AbortSignal, opts: { route?: string; final?: boolean; language?: string } = {}) {
     return this.post("/chem/validate", { answer, passages: passages.map((p) => ({ chunkId: p.chunkId, title: p.title, page: p.page })), calculation: calculation ?? null, ...opts }, Validated, signal);
   }
 

@@ -3,9 +3,15 @@ import type { Lesson } from "./chemistry.js";
 export type Language = "ta" | "en" | "si";
 export type LanguageChoice = Language | "auto";
 export const LANGUAGE_CHOICES = ["auto", "ta", "en", "si"] as const;
-/** The robot's voice: Boy Robot = male, Girl Robot = female. Not stored; carried with the queued job. */
-export const VOICES = ["male", "female"] as const;
-export type Voice = (typeof VOICES)[number];
+/** The two robots, Cara and Mira; each has its own (female) voice. Not stored; carried with the queued job. */
+export const ROBOT_IDS = ["cara", "mira"] as const;
+export type RobotId = (typeof ROBOT_IDS)[number];
+/** Accepted from tablets: the robot, or the names older tablet apps sent ("male" = Cara, "female" = Mira). */
+export const VOICES = ["cara", "mira", "male", "female"] as const;
+export type Voice = RobotId;
+export function robotOf(v: string | undefined | null): RobotId {
+  return v === "mira" || v === "female" ? "mira" : "cara";
+}
 
 /** The authenticated caller of a request or socket. */
 export interface SessionContext {

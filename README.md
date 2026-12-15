@@ -107,7 +107,8 @@ It uses Firefox's fake microphone, so recording and upload are real.
 | W8 | False-wake test | ✅ 0 in 5.5 min live + 13.6 min offline |
 | W9 | Four tablets, disconnect/reconnect | ✅ done (docs/FOUR_TABLET_TEST_PLAN.md) |
 | W10 | Documentation | ✅ done; ⚠️ real-voice and on-tablet measurements still to do on site |
-| UI | Stitch redesign: login, robot selection, Boy/Girl robots with male/female voices | ✅ done (`scripts/ui-e2e.mjs`) |
+| UI | Stitch redesign: login, robot selection, two robots | ✅ done (`scripts/ui-e2e.mjs`) |
+| P | Robots Cara and Mira: names, female voices, Chemistry / Budget 2027 / Eastern Province tourism only, no system details | ✅ done (docs/ROBOTS.md) |
 | S | Web search for current / specific factual questions | ✅ done (docs/WEB_SEARCH.md) |
 | R | Orientation: tablets follow the way they are held (auto-rotate); laptops get a portrait / landscape button | ✅ done (docs/TROUBLESHOOTING.md) |
 | K | Android robot-device (kiosk) mode: installable fullscreen app, screen kept on, pinning / Lock Task guide | ✅ done (docs/ANDROID_KIOSK.md); ⚠️ install and pinning still to check on the tablets |
@@ -118,7 +119,7 @@ It uses Firefox's fake microphone, so recording and upload are real.
 
 - **Claude CLI use:** the owner must confirm that subscription-based multi-user use is permitted by
   Anthropic's current terms (see `docs/ARCHITECTURE.md`).
-- **Licences:** Piper engine GPL-3.0; English voices joe (CC0) and LJ Speech (public domain); Tamil and Sinhala voices CC BY-SA 4.0.
+- **Licences:** Piper engine GPL-3.0; English voice LJ Speech (public domain; joe, CC0, is installed but no longer used); Tamil and Sinhala voices CC BY-SA 4.0.
   Model files are downloaded locally and never committed.
 - **Not yet reviewed by native speakers:** the Tamil and Sinhala interface text and voices.
 - **`certs/ca.key` must never leave the laptop.** Tablets get only `ca.crt`.

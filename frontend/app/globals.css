@@ -25,22 +25,46 @@
   --color-primary-container: #00e5ff;
   --color-on-primary-container: #00363d;
   --color-secondary: #ddb8ff;
-  --color-secondary-container: #62259b;
-  --color-on-secondary-container: #f0dbff;
+  --color-secondary-container: #1d4ed8;
+  --color-on-secondary-container: #e0f2fe;
   --color-tertiary-container: #f472b6;
   --color-on-tertiary-container: #3d0026;
   --color-error: #ffb2b8;
   --color-error-container: #91002d;
   --color-on-error-container: #ffdadb;
-  --color-boy-accent: #0ea5e9;
+  --color-boy-accent: #2dd4bf;
   --color-boy-glow: #00e5ff;
-  --color-girl-accent: #c084fc;
-  --color-girl-glow: #f472b6;
+  --color-girl-accent: #60a5fa;
+  --color-girl-glow: #38bdf8;
 }
 
-/* Per-robot theme: Boy Robot cyan/blue, Girl Robot purple/pink. Components use these variables. */
+/* Per-robot theme ("boy" = Cara: turquoise/cyan, "girl" = Mira: sky blue). Components use these variables. */
+/*
+ * The visible screen area. The robot's enclosure covers the tablet's edges: --fit-* are the covered margins, set
+ * once per tablet on the calibration screen (https://<laptop>:4443/#fit, see lib/screenFit.ts); by default only
+ * the device's own safe areas. Every screen sizes itself to --app-w x --app-h, so nothing is hidden behind the frame,
+ * and the page never scrolls (no white strip below it).
+ */
+:root {
+  --fit-t: env(safe-area-inset-top, 0px);
+  --fit-r: env(safe-area-inset-right, 0px);
+  --fit-b: env(safe-area-inset-bottom, 0px);
+  --fit-l: env(safe-area-inset-left, 0px);
+  --app-w: calc(100vw - var(--fit-l) - var(--fit-r));
+  --app-h: calc(100dvh - var(--fit-t) - var(--fit-b));
+}
+html,
+body {
+  background: #080e1d;
+  overscroll-behavior: none;
+  overflow: hidden;
+  height: 100%;
+}
+body {
+  padding: var(--fit-t) var(--fit-r) var(--fit-b) var(--fit-l);
+}
 [data-robot="boy"] {
-  --r-accent: #0ea5e9;
+  --r-accent: #2dd4bf;
   --r-glow: #00e5ff;
   --r-text: #c3f5ff;
   --r-mic: #00e5ff;
@@ -48,12 +72,12 @@
   --r-iris-hi: #c3f5ff;
 }
 [data-robot="girl"] {
-  --r-accent: #c084fc;
-  --r-glow: #f472b6;
-  --r-text: #ddb8ff;
-  --r-mic: #f472b6;
-  --r-on-mic: #3d0026;
-  --r-iris-hi: #ffe6ee;
+  --r-accent: #60a5fa;
+  --r-glow: #38bdf8;
+  --r-text: #bae6fd;
+  --r-mic: #38bdf8;
+  --r-on-mic: #082f49;
+  --r-iris-hi: #eaf6ff;
 }
 
 @keyframes ring-pulse {
@@ -64,20 +88,9 @@
   0%, 100% { transform: scaleY(0.4); }
   50% { transform: scaleY(1.4); }
 }
-@keyframes card-blink {
-  0%, 91%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.08); }
-}
-@keyframes card-mouth {
-  0%, 100% { transform: scaleY(0.6); opacity: 0.85; }
-  50% { transform: scaleY(1.2); opacity: 1; }
-}
 .mic-ring { animation: ring-pulse 1.6s infinite cubic-bezier(0.4, 0, 0.2, 1); }
 .mic-ring-delayed { animation: ring-pulse 1.6s infinite cubic-bezier(0.4, 0, 0.2, 1) 0.5s; }
 .speak-bar { animation: speak-wave 0.55s infinite ease-in-out; }
-.card-blink { transform-box: fill-box; transform-origin: center; animation: card-blink 4.5s infinite ease-in-out; }
-.card-blink-late { transform-box: fill-box; transform-origin: center; animation: card-blink 5.1s infinite ease-in-out 1.2s; }
-.card-mouth { transform-box: fill-box; transform-origin: center; animation: card-mouth 1.8s infinite ease-in-out; }
 /* Robot page frame shorter than 700 px (e.g. portrait layout on a small landscape tablet that cannot rotate):
    drop repeated hints and shorten captions so the eyes and microphone keep their room. */
 @container (max-height: 700px) {
@@ -91,7 +104,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mic-ring, .mic-ring-delayed, .speak-bar, .card-blink, .card-blink-late, .card-mouth { animation: none; }
+  .mic-ring, .mic-ring-delayed, .speak-bar { animation: none; }
 }
 
 /* Registered so the robot eye's colours can transition smoothly between states. */

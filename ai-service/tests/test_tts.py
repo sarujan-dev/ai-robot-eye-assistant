@@ -60,11 +60,22 @@ def test_real_voices_produce_wav(lang: str, text: str) -> None:
     assert int(res.headers["x-audio-duration-ms"]) > 500
 
 
-def test_robot_voices_are_configured_per_language_and_gender() -> None:
+def test_cara_and_mira_have_female_voices_in_every_language() -> None:
     gv = get_settings().piper_gender_voices
-    assert gv[("ta", "male")][1] == 37 and gv[("ta", "female")][1] == 0
-    assert ("si", "male") not in gv  # no male Sinhala voice: the default voice is used
+    assert {r for _, r in gv} == {"cara", "mira"}
+    assert gv[("ta", "cara")][1] == 0 and gv[("ta", "mira")][1] == 3  # "taf_*" (female) speakers
+    assert all(lang in ("en", "ta", "si") for lang, _ in gv)
+    names = {f"{path.stem}#{sp}" for path, sp in gv.values()}
+    assert not any("joe" in n for n in names)  # the male English voice is never used
     assert all(path.parent.name == "piper" for path, _ in gv.values())
+    assert get_settings().piper_voices["en"].stem == "en_US-ljspeech-medium"  # default voice is female too
+
+
+def test_older_tablet_voice_names_mean_cara_and_mira() -> None:
+    from main import robot_voice
+
+    assert robot_voice("male") == "cara" and robot_voice("female") == "mira"
+    assert robot_voice("mira") == "mira" and robot_voice(None) is None
 
 
 def test_synthesize_rejects_unknown_voice() -> None:
@@ -73,22 +84,19 @@ def test_synthesize_rejects_unknown_voice() -> None:
 
 
 @pytest.mark.skipif(not voices_present, reason="Piper voices not downloaded")
-def test_male_and_female_tamil_voices_differ() -> None:
+def test_cara_and_mira_voices() -> None:
     app = create_app()
     with TestClient(app) as c:
         health = c.get("/health").json()["components"]["tts"]["ta"]["robotVoices"]
-        male = c.post("/tts/synthesize", json={"text": "வணக்கம்", "language": "ta", "voice": "male"})
-        female = c.post("/tts/synthesize", json={"text": "வணக்கம்", "language": "ta", "voice": "female"})
-        fallback = c.post("/tts/synthesize", json={"text": "ආයුබෝවන්", "language": "si", "voice": "male"})
+        cara = c.post("/tts/synthesize", json={"text": "வணக்கம்", "language": "ta", "voice": "cara"})
+        mira = c.post("/tts/synthesize", json={"text": "வணக்கம்", "language": "ta", "voice": "mira"})
+        legacy_male = c.post("/tts/synthesize", json={"text": "வணக்கம்", "language": "ta", "voice": "male"})
         en_health = c.get("/health").json()["components"]["tts"]["en"]["robotVoices"]
-        en_male = c.post("/tts/synthesize", json={"text": "Hello there", "language": "en", "voice": "male"})
-        en_female = c.post("/tts/synthesize", json={"text": "Hello there", "language": "en", "voice": "female"})
-    assert health == {"male": "ta_IN-google-medium#37", "female": "ta_IN-google-medium#0"}
-    assert male.status_code == female.status_code == fallback.status_code == 200
-    assert male.content != female.content
-    if get_settings().piper_gender_voices[("en", "female")][0].is_file():
-        assert en_health == {"male": "en_US-joe-medium", "female": "en_US-ljspeech-medium"}
-        assert en_male.status_code == en_female.status_code == 200 and en_male.content != en_female.content
+        en_cara = c.post("/tts/synthesize", json={"text": "Hello there", "language": "en", "voice": "cara"})
+    assert health == {"cara": "ta_IN-google-medium#0", "mira": "ta_IN-google-medium#3"}
+    assert cara.status_code == mira.status_code == legacy_male.status_code == en_cara.status_code == 200
+    assert cara.content != mira.content
+    assert en_health == {"cara": "en_US-ljspeech-medium", "mira": "en_US-ljspeech-medium"}
 
 
 def _wav(ms: int, rate: int = 22050) -> bytes:

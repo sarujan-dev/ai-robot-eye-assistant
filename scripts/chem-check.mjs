@@ -29,7 +29,7 @@ function tabletLogin(label) {
     execFileSync(join(ROOT, "tablet.sh"), ["enable", label], { env, stdio: "ignore" });
     out = execFileSync(join(ROOT, "tablet.sh"), ["rotate", label], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   }
-  return /Secret:\s+(\S+)/.exec(out)[1];
+  return /(?:Secret|Pairing code):\s+(\S+)/.exec(out)[1];
 }
 
 async function session(label) {

@@ -29,7 +29,7 @@ function tabletLogin(label) {
     execFileSync(join(ROOT, "tablet.sh"), ["enable", label], { env, stdio: "ignore" });
     out = execFileSync(join(ROOT, "tablet.sh"), ["rotate", label], { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   }
-  return /Secret:\s+(\S+)/.exec(out)[1];
+  return /(?:Secret|Pairing code):\s+(\S+)/.exec(out)[1];
 }
 
 async function session(label) {
@@ -45,9 +45,10 @@ async function speech(text, language = "en") {
   return new Blob([await res.arrayBuffer()], { type: "audio/wav" });
 }
 
-async function ask(token, question, label, language = "en") {
+async function ask(token, question, label, language = "en", voice = undefined) {
   const form = new FormData();
   form.append("language", language);
+  if (voice) form.append("voice", voice);
   form.append("audio", await speech(question, language), "question.wav");
   const t0 = Date.now();
   const res = await fetch(`${BASE}/api/voice/submit`, { method: "POST", body: form, headers: { authorization: `Bearer ${token}`, "Idempotency-Key": randomUUID().replace(/-/g, "") } });
@@ -58,8 +59,16 @@ async function ask(token, question, label, language = "en") {
     const s = await (await fetch(`${BASE}/api/voice/status/${requestId}`, { headers: { authorization: `Bearer ${token}` } })).json();
     if (s.status === "completed" || s.status === "error") {
       let audioOk = false;
-      if (s.audioUrl) audioOk = (await fetch(`${BASE}${s.audioUrl}`)).ok;
-      return { label, question, requestId, status: s.status, transcript: s.transcript, language: s.language, answer: s.answerText, error: s.error, audioOk, wallMs: Date.now() - t0 };
+      if (s.audioUrl) {
+        const audio = await fetch(`${BASE}${s.audioUrl}`);
+        audioOk = audio.ok;
+        // KNOWLEDGE_SAVE_AUDIO=<folder>: keep the spoken answers (e.g. to measure the voice's pitch).
+        if (audio.ok && process.env.KNOWLEDGE_SAVE_AUDIO) {
+          const { writeFileSync } = await import("node:fs");
+          writeFileSync(join(process.env.KNOWLEDGE_SAVE_AUDIO, `${requestId}.wav`), Buffer.from(await audio.arrayBuffer()));
+        }
+      }
+      return { label, voice: voice ?? null, question, requestId, status: s.status, transcript: s.transcript, language: s.language, answer: s.answerText, error: s.error, audioOk, wallMs: Date.now() - t0 };
     }
   }
 }
@@ -82,11 +91,22 @@ const SEQUENTIAL = [
   "What is an atom?",
   "What is the capital of France?",
 ];
+// KNOWLEDGE_QUESTIONS=<file>: one question per line ("ta<TAB>question" for another language, "en<TAB>question<TAB>mira"
+// to ask a robot) instead of the list above.
+if (process.env.KNOWLEDGE_QUESTIONS) {
+  const { readFileSync } = await import("node:fs");
+  SEQUENTIAL.length = 0;
+  for (const line of readFileSync(process.env.KNOWLEDGE_QUESTIONS, "utf8").split("\n").filter((l) => l.trim())) {
+    const [a, b, c] = line.split("\t");
+    SEQUENTIAL.push(b ? [b, a, c] : a);
+  }
+}
 const PARALLEL = [
-  ["know-test-1", "When is the best time to visit Arugam Bay?", /arugam|surf|april|may|september|october/i],
-  ["know-test-2", "What is the total expenditure in the 2027 budget?", /expenditure|billion|trillion|rs\.?/i],
-  ["know-test-3", "What is an isotope?", /isotope/i],
-  ["know-test-4", "What is the capital of Japan?", /tokyo/i],
+  // [tablet, question, what its own answer must contain, robot]
+  ["know-test-1", "When is the best time to visit Arugam Bay?", /arugam|surf|april|may|september|october/i, "mira"],
+  ["know-test-2", "What is the total expenditure in the 2027 budget?", /expenditure|billion|trillion/i, "mira"],
+  ["know-test-3", "What is an isotope?", /isotope/i, "cara"],
+  ["know-test-4", "Who is the president of the United States?", /help you with Sri Lanka's National Budget 2027 and Eastern Province tourism only/, "mira"],
 ];
 
 const labels = PARALLEL.map(([l]) => l);
@@ -95,13 +115,13 @@ try {
   const tokens = Object.fromEntries(await Promise.all(labels.map(async (l) => [l, await session(l)])));
   console.log("== sequential (know-test-1) ==");
   for (const item of SEQUENTIAL) {
-    const [q, lang] = Array.isArray(item) ? item : [item, "en"];
-    const r = await ask(tokens["know-test-1"], q, "know-test-1", lang);
+    const [q, lang, voice] = Array.isArray(item) ? item : [item, "en"];
+    const r = await ask(tokens["know-test-1"], q, "know-test-1", lang, voice);
     results.push({ phase: "sequential", ...r });
     console.log(JSON.stringify(r));
   }
   console.log("== four tablets at once ==");
-  const par = await Promise.all(PARALLEL.map(([l, q]) => ask(tokens[l], q, l)));
+  const par = await Promise.all(PARALLEL.map(([l, q, , v]) => ask(tokens[l], q, l, "en", v)));
   par.forEach((r, i) => {
     const ok = r.status === "completed" && PARALLEL[i][2].test(r.answer ?? "") && r.audioOk;
     results.push({ phase: "parallel", own: ok, ...r });

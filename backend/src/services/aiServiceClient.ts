@@ -61,7 +61,7 @@ export class AiServiceClient {
     return parsed.data;
   }
 
-  /** Returns WAV audio of `text` spoken in `language`, in the robot's voice (male/female) when given. */
+  /** Returns WAV audio of `text` spoken in `language`, in the robot's voice (Cara or Mira) when given. */
   async synthesize(text: string, language: Language, signal: AbortSignal, voice?: Voice, segments?: string[]): Promise<{ wav: Buffer; durationMs: number | null; synthMs: number | null; segmentStartsMs: number[] | null }> {
     let res: Response;
     try {

@@ -1,5 +1,5 @@
-"""Piper text-to-speech (local, CPU, ONNX). One default voice per language, plus optional male/female voices
-(a model file and, for multi-speaker models, a speaker id) used by the Boy and Girl robots."""
+"""Piper text-to-speech (local, CPU, ONNX). One default voice per language, plus a voice per robot (Cara, Mira;
+a model file and, for multi-speaker models, a speaker id)."""
 
 import io
 import logging
@@ -18,7 +18,7 @@ MAX_TEXT_CHARS = 1200
 WARMUP_TEXT = {"en": "Hello, I am ready.", "ta": "வணக்கம், நான் தயார்.", "si": "ආයුබෝවන්, මම සූදානම්."}
 
 
-Gender = str  # "male" | "female"
+Gender = str  # robot: "cara" | "mira"
 
 
 class PiperTTS:
@@ -78,7 +78,7 @@ class PiperTTS:
     def voice_info(self, language: str) -> dict[str, str | None]:
         """Which voice each robot gets for this language (None = falls back to the default voice)."""
         out: dict[str, str | None] = {}
-        for gender in ("male", "female"):
+        for gender in ("cara", "mira"):
             hit = self.gender_paths.get((language, gender))
             if hit is None or (language, gender) not in self._gender:
                 out[gender] = None
@@ -97,7 +97,7 @@ class PiperTTS:
             raise TTSError("text_too_long", "The text is too long to speak.")
         chosen = self._gender.get((language, gender)) if gender else None
         if chosen is None:
-            # No voice of that gender for this language: the default voice still answers.
+            # No voice for that robot in this language: the default voice still answers.
             voice = self._voices.get(language)
             if voice is None:
                 raise TTSError("tts_unavailable", "Voice output is not available for this language.")

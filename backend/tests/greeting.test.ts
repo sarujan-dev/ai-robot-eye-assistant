@@ -55,10 +55,12 @@ describe("greeting audio", () => {
       expect(Buffer.from(await res.arrayBuffer()).subarray(0, 4).toString()).toBe("RIFF");
     }
     expect(calls).toEqual([
-      { text: "வணக்கம்! நான் உங்களுக்கு எப்படி உதவலாம்?", language: "ta" },
-      { text: "Hello! How can I help you?", language: "en" },
-      { text: "ආයුබෝවන්! මම ඔබට උදව් කරන්නේ කෙසේද?", language: "si" },
+      { text: "வணக்கம்! நான் காரா. இன்று நீங்கள் எதைக் கற்க விரும்புகிறீர்கள்?", language: "ta", voice: "cara" },
+      { text: "Hello! I'm Cara. What would you like to learn today?", language: "en", voice: "cara" },
+      { text: "ආයුබෝවන්! මම කාරා. අද ඔබ ඉගෙන ගන්න කැමති මොනවාද?", language: "si", voice: "cara" },
     ]);
+    const mira = await fetch(`${s.base}/api/greeting/en?voice=mira`, { headers: { Authorization: `Bearer ${t.token}` } });
+    expect(decodeURIComponent(mira.headers.get("x-greeting-text") ?? "")).toBe("Hello! I'm Mira. What would you like to learn today?");
   });
 
   it("reports the voice service being down honestly, and recovers on the next request", async () => {

@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import type { Robot } from "@/lib/robot";
 import type { EyeState } from "@/types/assistant";
 import styles from "./RobotEyes.module.css";
 
 /** States in which the eyes follow the live audio level (microphone while listening, voice while speaking). */
 const REACTIVE: ReadonlySet<EyeState> = new Set(["listening", "speaking", "wake_detected"]);
+/** Calm states: the eyes blink now and then and glance around. */
+const CALM: ReadonlySet<EyeState> = new Set(["idle", "completed", "waiting_wake", "speaking"]);
 
 interface Props {
   robot: Robot;
@@ -16,39 +18,68 @@ interface Props {
   label: string;
 }
 
-/** One mechanical optical-lens eye, geometry from the Stitch design (centred at 0,0, radius 78). */
-function Eye({ x, id }: { x: number; id: string }) {
+/** Glowing LED lash marks above the outer corner (side -1 = left eye, 1 = right eye). Cara: three short; Mira: two long. */
+function Lashes({ robot, side }: { robot: Robot; side: -1 | 1 }) {
+  const marks =
+    robot === "boy"
+      ? [
+          [62, -48, 74, -62],
+          [48, -60, 56, -76],
+          [31, -68, 35, -85],
+        ]
+      : [
+          [58, -52, 78, -70],
+          [40, -64, 50, -88],
+        ];
   return (
-    <g transform={`translate(${x}, 95)`}>
-      <rect className={styles.mount} x={-86} y={-12} width={14} height={24} rx={4} />
-      <rect className={styles.mount} x={72} y={-12} width={14} height={24} rx={4} />
-      <circle className={styles.chassis} r={78} fill={`url(#${id}-metal)`} />
-      <circle className={styles.dashed} r={70} />
-      <circle className={styles.breath} r={64} fill={`url(#${id}-outer)`} />
-      <circle className={styles.ring} r={56} />
-      <circle className={styles.well} r={50} />
-      <circle className={styles.aperture} r={42} />
-      <g className={styles.iris}>
-        <circle className={styles.breath} r={36} fill={`url(#${id}-iris)`} />
-        <circle className={styles.irisRing} r={24} />
-        <circle className={styles.irisHi} r={24} />
-        <circle className={styles.pupil} r={14} />
+    <g className={styles.lashes}>
+      {marks.map(([x1, y1, x2, y2], i) => (
+        <path key={i} d={`M${x1! * side} ${y1} Q${((x1! + x2!) / 2 + 4) * side} ${(y1! + y2!) / 2 - 2} ${x2! * side} ${y2}`} />
+      ))}
+    </g>
+  );
+}
+
+/** One LED eye, centred at (x, 100): halo, ring, iris with pupil and two glints. A mask ("cheek") rising from
+ *  below cuts the eye's lower edge into a curve: the eye smiles. */
+function Eye({ x, id, gid, robot, side }: { x: number; id: string; gid: string; robot: Robot; side: -1 | 1 }) {
+  return (
+    <g transform={`translate(${x}, 100)`}>
+      <mask id={`${id}-smile`} maskUnits="userSpaceOnUse" x={-110} y={-110} width={220} height={220}>
+        <rect x={-110} y={-110} width={220} height={220} fill="#fff" />
+        <ellipse className={styles.cheek} cx={0} cy={112} rx={96} ry={56} fill="#000" />
+      </mask>
+      <g mask={`url(#${id}-smile)`}>
+        <circle className={styles.halo} r={82} fill={`url(#${gid}-halo)`} />
+      <Lashes robot={robot} side={side} />
+      <g className={styles.lid}>
+        <circle className={styles.ringOuter} r={66} />
+        <circle className={styles.ring} r={58} />
+        <circle className={styles.spinner} r={66} />
+        <g className={styles.look}>
+          <g className={styles.iris}>
+            <circle r={44} fill={`url(#${gid}-iris)`} />
+            <circle className={styles.irisRing} r={34} />
+            <circle className={styles.pupil} r={robot === "boy" ? 16 : 18} />
+            <circle className={styles.glint} cx={-14} cy={-16} r={7} />
+            <circle className={styles.glintSmall} cx={12} cy={12} r={3.2} />
+          </g>
+        </g>
       </g>
-      <path className={styles.errorX} d="M-9 -9 L9 9 M9 -9 L-9 9" />
-      <path className={styles.reflection} d="M-38 -22 A44 44 0 0 1 18 -40 L8 -20 A24 24 0 0 0 -22 -10 Z" />
-      <circle className={styles.glint} cx={-12} cy={-12} r={4} />
+      </g>
     </g>
   );
 }
 
 /**
- * The robot's two eyes (no face, no mouth: the microphone below replaces the mouth, as in the Stitch design).
- * Look and motion come from `state` and `robot` through data attributes; the audio level drives one CSS
- * variable (--level) per animation frame without React re-renders.
+ * The robot's two eyes: soft LED eyes in cyan, turquoise and blue. Cara has turquoise solid rings and three short
+ * lash marks; Mira sky-blue segmented rings, a segmented iris and two long lash arcs. No face or mouth: the
+ * microphone below takes the mouth's place. The audio level drives one CSS variable (--level) per animation frame;
+ * blinking and glances are timers that set data attributes, so React never re-renders for them.
  */
 export function RobotEyes({ robot, state, levelRef, label }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const id = `eyes-${robot}`;
+  const id = `eyes-${robot}-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   useEffect(() => {
     const el = svgRef.current;
@@ -67,28 +98,56 @@ export function RobotEyes({ robot, state, levelRef, label }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [state, levelRef]);
 
+  // Natural blinking (every 2.5–6 s, sometimes twice) and small glances while calm.
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || !CALM.has(state)) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timers: number[] = [];
+    const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+    const blink = () => {
+      el.dataset.blink = "1";
+      later(140, () => delete el.dataset.blink);
+    };
+    const scheduleBlink = () =>
+      later(2500 + Math.random() * 3500, () => {
+        blink();
+        if (Math.random() < 0.25) later(300, blink);
+        scheduleBlink();
+      });
+    const scheduleGlance = () =>
+      later(1800 + Math.random() * 3200, () => {
+        const centre = Math.random() < 0.4 || state === "speaking";
+        el.style.setProperty("--lx", centre ? "0px" : `${(Math.random() * 2 - 1) * 9}px`);
+        el.style.setProperty("--ly", centre ? "0px" : `${(Math.random() * 2 - 1) * 5}px`);
+        scheduleGlance();
+      });
+    scheduleBlink();
+    scheduleGlance();
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      delete el.dataset.blink;
+      el.style.setProperty("--lx", "0px");
+      el.style.setProperty("--ly", "0px");
+    };
+  }, [state]);
+
   return (
-    <svg ref={svgRef} viewBox="0 0 440 190" className={styles.eyes} data-state={state} data-robot={robot} role="img" aria-label={label}>
+    <svg ref={svgRef} viewBox="0 0 440 200" className={styles.eyes} data-state={state} data-robot={robot} role="img" aria-label={label}>
       <defs>
-        <radialGradient id={`${id}-iris`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" style={{ stopColor: "#070B14" }} />
-          <stop offset="48%" style={{ stopColor: "var(--e-iris-mid)" }} />
-          <stop offset="72%" style={{ stopColor: "var(--e-ring)", stopOpacity: 0.65 }} />
-          <stop offset="100%" style={{ stopColor: "#070B14", stopOpacity: 0 }} />
+        <radialGradient id={`${id}-iris`} cx="50%" cy="45%" r="55%">
+          <stop offset="0%" style={{ stopColor: "var(--e-core)" }} />
+          <stop offset="55%" style={{ stopColor: "var(--e-iris)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--e-deep)" }} />
         </radialGradient>
-        <radialGradient id={`${id}-outer`} cx="50%" cy="50%" r="50%">
-          <stop offset="68%" style={{ stopColor: "#070B14", stopOpacity: 0 }} />
-          <stop offset="84%" style={{ stopColor: "var(--e-ring)", stopOpacity: 0.55 }} />
-          <stop offset="100%" style={{ stopColor: "#070B14", stopOpacity: 0 }} />
+        <radialGradient id={`${id}-halo`} cx="50%" cy="50%" r="50%">
+          <stop offset="55%" style={{ stopColor: "var(--e-glow)", stopOpacity: 0 }} />
+          <stop offset="78%" style={{ stopColor: "var(--e-glow)", stopOpacity: 0.35 }} />
+          <stop offset="100%" style={{ stopColor: "var(--e-glow)", stopOpacity: 0 }} />
         </radialGradient>
-        <linearGradient id={`${id}-metal`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#4A5568" />
-          <stop offset="50%" stopColor="#1E293B" />
-          <stop offset="100%" stopColor="#0F172A" />
-        </linearGradient>
       </defs>
-      <Eye x={115} id={id} />
-      <Eye x={325} id={id} />
+      <Eye x={112} id={`${id}-l`} gid={id} robot={robot} side={-1} />
+      <Eye x={328} id={`${id}-r`} gid={id} robot={robot} side={1} />
     </svg>
   );
 }

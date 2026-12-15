@@ -66,6 +66,11 @@ export async function createContext(
       chemistry,
       chemistryVisual: env.CHEMISTRY_VISUAL_ENABLED === "on",
       onChemistry: (audit) => log.info({ chemistry: audit }, audit.error ? "chemistry module unavailable" : "chemistry answer"),
+      topicsOnly: env.ROBOT_TOPICS_ONLY === "on",
+      englishOnly: env.ROBOT_ENGLISH_ONLY === "on",
+      topicSplit: env.ROBOT_TOPIC_SPLIT === "on",
+      scopeModel: env.ROBOT_SCOPE_MODEL,
+      onScope: (audit) => log.info({ scope: audit }, "topic check"),
     });
     await cli.init();
     answerer = cli;

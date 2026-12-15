@@ -21,8 +21,6 @@ type Dict = {
     micWake: string;
     micRecording: string;
   };
-  /** Spoken after the wake word; must match backend/src/services/greetingService.ts. */
-  greeting: string;
   actions: { speak: string; stop: string; replay: string; interrupt: string; retry: string; dismiss: string };
   status: { online: string; offline: string; connecting: string; unpaired: string; simulation: string };
   pairing: { title: string; help: string; tabletId: string; code: string; submit: string; failed: string };
@@ -37,7 +35,9 @@ type Dict = {
     chooseSubtitle: string;
     boy: string;
     girl: string;
-    tagline: string;
+    /** What each robot answers (Cara: Chemistry; Mira: Budget 2027 and Eastern Province tourism). */
+    boyTagline: string;
+    girlTagline: string;
     select: string;
     chooseFooter: string;
     signOut: string;
@@ -48,6 +48,10 @@ type Dict = {
     listeningMode: string;
     ready: string;
     standby: string;
+    /** Under the microphone button: idle, recording (the button is then a stop button), answer playing. */
+    micSpeak: string;
+    micStop: string;
+    micInterrupt: string;
     recording: string;
     processing: string;
     speakingHint: string;
@@ -85,7 +89,6 @@ const en: Dict = {
     micWake: "Mic on · listening for “{wake}” on this tablet",
     micRecording: "Recording your question",
   },
-  greeting: "Hello! How can I help you?",
   actions: { speak: "Speak", stop: "Stop recording", replay: "Replay answer", interrupt: "Stop speaking", retry: "Try again", dismiss: "Dismiss" },
   status: { online: "Online", offline: "Offline", connecting: "Connecting", unpaired: "Not paired", simulation: "Simulation" },
   pairing: {
@@ -143,19 +146,23 @@ const en: Dict = {
     appName: "AI ROBOT ASSISTANT",
     chooseTitle: "Choose Your Robot Assistant",
     chooseSubtitle: "Who would you like to talk to today?",
-    boy: "Boy Robot",
-    girl: "Girl Robot",
-    tagline: "Your friendly AI companion.",
+    boy: "Cara",
+    girl: "Mira",
+    boyTagline: "Ask me about Chemistry.",
+    girlTagline: "Ask me about the 2027 Budget and Eastern Province tourism.",
     select: "Select",
     chooseFooter: "TAP A CHARACTER TO BEGIN VOICE SESSION",
     signOut: "Sign Out",
     signOutConfirm: "Sign out this device? It will need its tablet ID and code to connect again.",
     switchRobot: "Switch robot",
     rotate: "Rotate screen",
-    companion: "AI VOICE COMPANION",
+    companion: "EDUCATIONAL ASSISTANT",
     listeningMode: "LISTENING MODE",
     ready: "Ready to talk",
     standby: "MICROPHONE STANDBY • TAP TO SPEAK",
+    micSpeak: "TAP TO SPEAK",
+    micStop: "TAP TO STOP",
+    micInterrupt: "TAP TO INTERRUPT",
     recording: "RECORDING ACTIVE • SPEAK NATURALLY",
     processing: "WORKING ON YOUR QUESTION",
     speakingHint: "TAP MIC TO INTERRUPT",
@@ -193,7 +200,6 @@ const ta: Dict = {
     micWake: "மைக் இயக்கத்தில் · இந்த டேப்லெட்டில் “{wake}” க்காகக் காத்திருக்கிறது",
     micRecording: "உங்கள் கேள்வியைப் பதிவு செய்கிறேன்",
   },
-  greeting: "வணக்கம்! நான் உங்களுக்கு எப்படி உதவலாம்?",
   actions: { speak: "பேசு", stop: "பதிவை நிறுத்து", replay: "மீண்டும் கேள்", interrupt: "பேச்சை நிறுத்து", retry: "மீண்டும் முயற்சி", dismiss: "மூடு" },
   status: { online: "இணைப்பில்", offline: "இணைப்பில்லை", connecting: "இணைக்கிறது", unpaired: "இணைக்கப்படவில்லை", simulation: "சோதனை" },
   pairing: {
@@ -251,19 +257,23 @@ const ta: Dict = {
     appName: "AI ரோபோ உதவியாளர்",
     chooseTitle: "உங்கள் ரோபோ உதவியாளரைத் தேர்ந்தெடுக்கவும்",
     chooseSubtitle: "இன்று யாருடன் பேச விரும்புகிறீர்கள்?",
-    boy: "பையன் ரோபோ",
-    girl: "பெண் ரோபோ",
-    tagline: "உங்கள் நட்பான AI நண்பர்.",
+    boy: "Cara",
+    girl: "Mira",
+    boyTagline: "வேதியியல் பற்றி என்னிடம் கேளுங்கள்.",
+    girlTagline: "2027 வரவு செலவுத் திட்டம், கிழக்கு மாகாணச் சுற்றுலா பற்றி என்னிடம் கேளுங்கள்.",
     select: "தேர்ந்தெடு",
     chooseFooter: "குரல் உரையாடலைத் தொடங்க ஒரு ரோபோவைத் தட்டவும்",
     signOut: "வெளியேறு",
     signOutConfirm: "இந்தச் சாதனத்திலிருந்து வெளியேறவா? மீண்டும் இணைக்க டேப்லெட் ID மற்றும் குறியீடு தேவைப்படும்.",
     switchRobot: "ரோபோவை மாற்று",
     rotate: "திரையைச் சுழற்று",
-    companion: "AI குரல் நண்பர்",
+    companion: "கல்வி உதவியாளர்",
     listeningMode: "கேட்கும் நிலை",
     ready: "பேசத் தயார்",
     standby: "மைக் தயார் • பேச தட்டவும்",
+    micSpeak: "பேச தட்டவும்",
+    micStop: "நிறுத்த தட்டவும்",
+    micInterrupt: "இடைமறிக்க தட்டவும்",
     recording: "பதிவு நடக்கிறது • இயல்பாகப் பேசுங்கள்",
     processing: "உங்கள் கேள்விக்குப் பதில் தயாராகிறது",
     speakingHint: "இடைமறிக்க மைக்கைத் தட்டவும்",
@@ -301,7 +311,6 @@ const si: Dict = {
     micWake: "මයික් ක්‍රියාත්මකයි · මෙම ටැබ්ලටයේ “{wake}” සඳහා සවන් දෙයි",
     micRecording: "ඔබේ ප්‍රශ්නය පටිගත කරමින්",
   },
-  greeting: "ආයුබෝවන්! මම ඔබට උදව් කරන්නේ කෙසේද?",
   actions: { speak: "කතා කරන්න", stop: "පටිගත කිරීම නවත්වන්න", replay: "නැවත අසන්න", interrupt: "කතාව නවත්වන්න", retry: "නැවත උත්සාහ කරන්න", dismiss: "වසන්න" },
   status: { online: "සම්බන්ධයි", offline: "සම්බන්ධ නැත", connecting: "සම්බන්ධ වෙමින්", unpaired: "යුගල කර නැත", simulation: "පරීක්ෂණ" },
   pairing: {
@@ -359,19 +368,23 @@ const si: Dict = {
     appName: "AI රොබෝ සහායක",
     chooseTitle: "ඔබේ රොබෝ සහායකයා තෝරන්න",
     chooseSubtitle: "අද ඔබ කතා කිරීමට කැමති කා සමඟද?",
-    boy: "පිරිමි රොබෝ",
-    girl: "ගැහැණු රොබෝ",
-    tagline: "ඔබේ මිත්‍රශීලී AI සගයා.",
+    boy: "Cara",
+    girl: "Mira",
+    boyTagline: "රසායන විද්‍යාව ගැන මගෙන් අහන්න.",
+    girlTagline: "2027 අයවැය සහ නැගෙනහිර පළාතේ සංචාරක ස්ථාන ගැන මගෙන් අහන්න.",
     select: "තෝරන්න",
     chooseFooter: "හඬ සැසිය ආරම්භ කිරීමට චරිතයක් තට්ටු කරන්න",
     signOut: "ඉවත් වන්න",
     signOutConfirm: "මෙම උපාංගයෙන් ඉවත් වන්නද? නැවත සම්බන්ධ වීමට ටැබ්ලට් ID සහ කේතය අවශ්‍ය වේ.",
     switchRobot: "රොබෝ මාරු කරන්න",
     rotate: "තිරය කරකවන්න",
-    companion: "AI හඬ සගයා",
+    companion: "අධ්‍යාපනික සහායිකාව",
     listeningMode: "සවන් දෙන ප්‍රකාරය",
     ready: "කතා කිරීමට සූදානම්",
     standby: "මයික් සූදානම් • කතා කිරීමට තට්ටු කරන්න",
+    micSpeak: "කතා කිරීමට තට්ටු කරන්න",
+    micStop: "නැවැත්වීමට තට්ටු කරන්න",
+    micInterrupt: "බාධා කිරීමට තට්ටු කරන්න",
     recording: "පටිගත වෙමින් • ස්වාභාවිකව කතා කරන්න",
     processing: "ඔබේ ප්‍රශ්නය සකසමින්",
     speakingHint: "බාධා කිරීමට මයික් තට්ටු කරන්න",

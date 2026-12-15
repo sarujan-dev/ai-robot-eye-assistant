@@ -16,6 +16,7 @@ function answerer(history: ConversationTurn[] = [], timeoutMs = 5000) {
     timeoutMs,
     workdir,
     maxHistoryTurns: 4,
+    topicsOnly: false, // these tests cover the general assistant (ROBOT_TOPICS_ONLY=off)
     history: async (sessionId, n) => {
       calls.push({ sessionId, n });
       return history;
@@ -112,7 +113,7 @@ describe("answers and failures", () => {
   });
 
   it("reports a missing CLI as unavailable", async () => {
-    const a = new ClaudeCliAnswerer({ cliPath: "/nonexistent/claude", model: "sonnet", timeoutMs: 2000, workdir: tmpdir(), maxHistoryTurns: 0, history: async () => [] });
+    const a = new ClaudeCliAnswerer({ cliPath: "/nonexistent/claude", model: "sonnet", timeoutMs: 2000, workdir: tmpdir(), maxHistoryTurns: 0, history: async () => [], topicsOnly: false });
     expect(await ask(a, "hi").catch((e) => e)).toMatchObject({ code: "llm_unavailable" });
   });
 });

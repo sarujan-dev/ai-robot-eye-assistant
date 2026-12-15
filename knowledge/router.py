@@ -42,28 +42,36 @@ TOURISM_WORDS = re.compile(
 
 BUDGET_STRONG = re.compile(
     r"\b(budget|appropriation|treasury|fiscal|citizens'? budget|budget speech|allocat(?:ed|ion|ions)|deficit|public debt|government debt)\b"
-    r"|வரவு\s*செலவு|வரவுசெலவு|பாதீடு|අයවැය|අය වැය",
+    r"|வரவு\s*செலவு|வரவுசெலவு|பாதீடு|ஒதுக்கீ|ஒதுக்கப்ப|ஒதுக்கிடு|உதுக்கீ|உதுக்கி|உதுக்கப்|பற்றாக்குறை|பட்ராக்குறை|திறைசேரி|அரச(?:ாங்க)?க்? கடன்|பொதுக் கடன்"
+    r"|අයවැය|අය වැය",
     re.I,
 )
 BUDGET_TOPIC = re.compile(
     r"\b(allocat(?:ed|ion|ions)|deficit|expenditure|revenue|public debt|government debt|debt|borrowing|tax(?:es|ation)?|vat|"
     r"income tax|ministr(?:y|ies)|rs\.? ?(?:billion|million|bn|mn)|rupees|salar(?:y|ies)|pensions?|subsid(?:y|ies)|"
     r"welfare|aswesuma|public investment|development projects?|gdp|primary surplus)\b"
-    r"|ஒதுக்கீடு|வரி|பற்றாக்குறை|ප්‍රතිපාදන|බදු|හිඟය",
+    r"|ஒதுக்கீடு|வரி|பற்றாக்குறை|கடன்|செலவின|வருமான|வருவாய்|சம்பள|ஓய்வூதிய|நலன்புரி|அமைச்ச|ප්‍රතිපාදන|බදු|හිඟය",
     re.I,
 )
-NATIONAL = re.compile(r"\b(sri lanka(?:'s|n)?|government|national|country|2027|parliament)\b|இலங்கை|ශ්‍රී ලංකා|ශ්රී ලංකා|රජය|அரசு", re.I)
+NATIONAL = re.compile(r"\b(sri lanka(?:'s|n)?|government|national|country|2027|parliament)\b|இலங்கை|ශ්‍රී ලංකා|ශ්රී ලංකා|රජය|அரசு|அரசாங்க|தேசிய", re.I)
 
 BUDGET_TERMS = {
-    "education": "education allocation", "school": "education", "universit": "higher education", "health": "health allocation",
-    "hospital": "health", "agricultur": "agriculture", "farmer": "agriculture", "fertili": "fertiliser subsidy",
-    "road": "roads highways", "highway": "highways", "railway": "railways", "transport": "transport",
-    "electric": "electricity energy", "energy": "energy", "power": "electricity", "welfare": "social welfare Aswesuma",
+    "education": "Ministry of Education allocation", "school": "education", "universit": "higher education", "health": "Ministry of Health allocation",
+    "hospital": "health", "agricultur": "Ministry of Agriculture allocation", "farmer": "agriculture", "fertili": "fertiliser subsidy",
+    "road": "roads highways", "highway": "highways", "railway": "railways", "transport": "Ministry of Transport Highways allocation",
+    "electric": "electricity energy", "energy": "Ministry of Energy allocation", "power": "electricity", "welfare": "social welfare Aswesuma",
     "aswesuma": "Aswesuma welfare", "salar": "public sector salaries", "pension": "pensions", "tax": "tax proposals",
     "vat": "VAT", "deficit": "budget deficit", "debt": "public debt", "revenue": "government revenue",
     "expenditure": "total expenditure", "provinc": "provincial councils allocation", "local government": "local government",
-    "defence": "defence", "defense": "defence", "police": "public security", "tourism": "tourism",
-    "கல்வி": "education", "சுகாதார": "health", "விவசாய": "agriculture", "வரி": "tax", "சம்பள": "salaries",
+    "defence": "Ministry of Defence allocation", "defense": "Ministry of Defence allocation", "police": "public security", "tourism": "tourism",
+    "infrastructure": "infrastructure", "appropriation": "Appropriation Bill", "borrow": "borrowing loans raised in or outside Sri Lanka", "ministr": "ministry allocation",
+    "கல்வி": "Ministry of Education allocation", "சுகாதார": "Ministry of Health allocation", "விவசாய": "Ministry of Agriculture allocation", "கமத்தொழில்": "Ministry of Agriculture allocation", "கடன் பெறு": "borrowing loans raised in or outside Sri Lanka", "கடன் பெரு": "borrowing loans raised in or outside Sri Lanka", "வரி": "tax",
+    "சம்பள": "salaries", "பற்றாக்குறை": "budget deficit", "கடன்": "public debt", "வருமான": "government revenue",
+    "வருவாய்": "government revenue", "மொத்த செலவ": "total expenditure", "போக்குவரத்து": "transport",
+    "நெடுஞ்சாலை": "highways", "வீதி": "roads highways", "மின்": "electricity energy", "வலுசக்தி": "energy",
+    "எரிசக்தி": "energy", "நலன்புரி": "social welfare Aswesuma", "அஸ்வெசும": "Aswesuma welfare", "ஓய்வூதிய": "pensions",
+    "பாதுகாப்பு அமைச்ச": "Ministry of Defence allocation", "உட்கட்டமைப்பு": "infrastructure", "அபிவிருத்தி கருத்திட்ட": "development projects",
+    "ஒதுக்கீட்டுச் சட்டமூல": "Appropriation Bill", "அமைச்ச": "ministry allocation",
     "අධ්‍යාපන": "education", "සෞඛ්‍ය": "health", "කෘෂි": "agriculture", "බදු": "tax", "වැටුප්": "salaries",
 }
 
@@ -140,9 +148,14 @@ def classify_domain(question: str) -> DomainMatch | None:
 
 
 def search_text(question: str, language: str, m: DomainMatch) -> str:
+    if m.route == "budget" and language == "ta":
+        # Budget passages carry Tamil names too (the Appropriation Bill's bilingual passages): keep the Tamil
+        # question for the meaning search; English terms (or the headline figures) feed the keyword search.
+        terms = m.english_terms or ["summary of the budget estimates", "total revenue", "total expenditure", "budget deficit"]
+        return f"{question} ({', '.join(terms)})"
     if m.route == "budget" and not m.english_terms:
         # An overview question ("What is the 2027 budget?"): look for the headline figures.
-        m = DomainMatch("budget", ["total revenue", "total expenditure", "budget deficit", "key proposals"])
+        m = DomainMatch("budget", ["summary of the budget estimates", "total revenue", "total expenditure", "budget deficit", "key proposals"])
     if not m.english_terms:
         return question
     if language == "en":

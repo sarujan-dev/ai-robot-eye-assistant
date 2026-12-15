@@ -49,6 +49,27 @@
    "indexed": true
   },
   {
+   "file": "appropriation-bill-2027-en.pdf",
+   "title": "Appropriation Bill 2027 (English edition)",
+   "language": "en",
+   "url": null,
+   "obtained": "Provided by the robot's owner on 2026-12-15; the gazette says it can be downloaded from www.documents.gov.lk",
+   "published": "2026-09-21",
+   "status": "Bill: Gazette Part II of 18 September 2026, issued 21 September 2026; presented to Parliament, not the Appropriation Act as passed",
+   "indexed": true
+  },
+  {
+   "file": "appropriation-bill-2027-ta.pdf",
+   "title": "Appropriation Bill 2027 (Tamil edition, ஒதுக்கீட்டுச் சட்டமூலம்)",
+   "language": "ta",
+   "url": null,
+   "obtained": "Provided by the robot's owner on 2026-12-15; the gazette says it can be downloaded from www.documents.gov.lk",
+   "published": "2026-09-21",
+   "status": "Bill: Gazette Part II of 18 September 2026, issued 21 September 2026; presented to Parliament, not the Appropriation Act as passed",
+   "indexed": true,
+   "note": "Its schedules have the same figures as the English edition (all compared): they are indexed once, as bilingual passages of the English edition; its clauses are indexed in Tamil."
+  },
+  {
    "title": "Draft Detailed Budget Estimates 2027 (English, Volumes I-III)",
    "url": "https://www.treasury.gov.lk/web/budget-estimates/section/budget%20estimates%20-2027",
    "status": "Draft",
@@ -73,5 +94,10 @@
    "indexed": false,
    "reason": "not yet published: Parliament's final (third reading) vote was scheduled for 14 December 2026"
   }
- ]
+ ],
+ "known_differences": [
+  "Ministry of Finance, Planning and Economic Development, capital expenditure 2027: the Appropriation Bill 2027 First Schedule (page 14) gives Rs. 523,881,000,000; the Activity Budget Estimate 2027 (Draft) summary (page 19) gives Rs. 521,350 million. Debt repayment: the Bill's Second Schedule (page 42) charges capital Rs. 2,204,000,000,000 to the Department of Treasury Operations, while the draft (page 20) gives Public Debt Amortization Rs. 2,206,531 million. The two documents classify Rs. 2,531 million differently; checked: their combined figures are the same. If asked, give each document's figure with its source.",
+  "Total capital expenditure 2027 (excluding debt repayment): the Appropriation Bill 2027 First Schedule total (page 39) is Rs. 1,752,531,000,000; the Activity Budget Estimate 2027 (Draft) summary (page 17) gives Rs. 1,750,000 million (the same Rs. 2,531 million classified differently). Give both with their sources."
+ ],
+ "checked_appropriation": "2026-12-15: all 27 ministry/unit recurrent and capital figures of the Appropriation Bill's First Schedule compared with the Draft Activity Budget Estimate's summary (pages 17-20): 50 equal to the million, 3 equal after adding the Bill's Second Schedule (charged) amounts, 1 classified differently (see known_differences). The draft's total expenditure (Rs. 9,920,003 million, page 20) equals the Bill's First plus Second Schedule totals."
 }

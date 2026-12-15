@@ -24,13 +24,35 @@ log = logging.getLogger("knowledge")
 MAX_PASSAGE_CHARS = 1400
 
 
-def system_prompt(c: Collection, lookup_allowed: bool) -> str:
+#: Collections that answer in the person's language (their documents exist in that language); others answer in English.
+ANSWER_LANGUAGES = {"budget": {"en", "ta"}}
+_ENGLISH_RULE = "- Always reply in English, even if the person asked in Tamil or Sinhala."
+_TAMIL_RULE = (
+    "- The person asked in Tamil: reply only in Tamil, in plain spoken Tamil. Use the Tamil names of ministries and "
+    "programmes when a passage gives them (the Appropriation Bill passages give English / Tamil names), otherwise "
+    "translate the name plainly. Write every money figure with digits exactly as in the passage, with ரூபா in place "
+    "of Rs. (for example ரூபா 250,000,000,000), and keep the year and kind of figure (மதிப்பீடு, முன்மொழிவு). "
+    "Use the official Tamil terms: Appropriation Bill = ஒதுக்கீட்டுச் சட்டமூலம், recurrent expenditure = மீண்டுவரும் "
+    "செலவினம், capital expenditure = மூலதனச் செலவினம், First Schedule = முதலாம் அட்டவணை, budget = வரவு செலவுத் திட்டம். "
+    "Put the passage number in square brackets after each sentence that uses a passage, exactly as in English answers.")
+
+
+def answer_language(route: str, language: str) -> str:
+    return language if language in ANSWER_LANGUAGES.get(route, set()) else "en"
+
+
+def system_prompt(c: Collection, lookup_allowed: bool, language: str = "en") -> str:
     common = (KNOWLEDGE_DIR / "prompts" / "common.md").read_text(encoding="utf-8")
+    if answer_language(c.route, language) == "ta":
+        common = common.replace(_ENGLISH_RULE, _TAMIL_RULE)
     text = (KNOWLEDGE_DIR / "prompts" / f"{c.route}.md").read_text(encoding="utf-8").replace("{{COMMON}}", common).strip()
     missing = [d for d in c.sources().get("documents", []) if d.get("indexed") is False]
     if missing:
-        text += "\n\nOfficial documents that are NOT in the robot's collection (say so if asked about them):\n" + "\n".join(
+        text += "\n\nOfficial documents that are NOT in your collection (say so if asked about them):\n" + "\n".join(
             f"- {d['title']}: {d.get('reason', 'not available')}" for d in missing)
+    diffs = c.sources().get("known_differences", [])
+    if diffs:
+        text += "\n\nKnown differences between the official documents (checked figure by figure; never pick one):\n" + "\n".join(f"- {d}" for d in diffs)
     if lookup_allowed:
         text += ("\n\nIf the passages clearly do not match the question (for example because it was asked in Tamil or Sinhala), "
                  "you may instead reply with exactly one line `LOOKUP: <short English search phrase>` and nothing else; "
@@ -92,8 +114,9 @@ def figures(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def ungrounded(answer: str, passages: list[StoredPassage]) -> list[str]:
-    source_text = " ".join(p.text for p in passages)
+def ungrounded(answer: str, passages: list[StoredPassage], extra: str = "") -> list[str]:
+    """Figures in the answer that are in neither the passages nor `extra` (the collection's checked notes)."""
+    source_text = " ".join(p.text for p in passages) + " " + extra
     known = {n for _w, n in figures(source_text)} | {_norm(m.group(1), m.group(2)) for m in _NUM.finditer(source_text)}
     return sorted({w for w, n in figures(answer) if n not in known})
 
@@ -153,7 +176,8 @@ class KnowledgeService:
             "calculation": None,
             "calcToolsAllowed": False,
             "lookupAllowed": lookup_allowed,
-            "system": system_prompt(c, lookup_allowed),
+            "system": system_prompt(c, lookup_allowed, language),
+            "answerLanguage": answer_language(route, language),
             "plainSystem": None,
             "visual": None,
             "context": context_block(c, r.passages, r.sufficient),
@@ -164,13 +188,40 @@ class KnowledgeService:
         store = self.kbs[route]._reload_if_changed()
         return store.get_many(chunk_ids)
 
-    def validate(self, route: str, answer: str, refs: list, final: bool) -> dict:
+    def tamil_titles(self, route: str) -> dict[str, str]:
+        """Document title → its Tamil title ("title_ta" in the document's .meta.json), for Tamil answers."""
+        import json
+
+        out = {}
+        for side in COLLECTIONS[route].settings().docs_path.glob("*.meta.json"):
+            try:
+                m = json.loads(side.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if m.get("title") and m.get("title_ta"):
+                out[m["title"]] = m["title_ta"]
+        return out
+
+    def _source_in_tamil(self, route: str, answer: str) -> str:
+        m = re.search(r"\s(Sources?): (.*)$", answer, re.S)
+        if not m:
+            return answer
+        src = m.group(2)
+        for en, ta in sorted(self.tamil_titles(route).items(), key=lambda kv: -len(kv[0])):
+            src = src.replace(en, ta)
+        src = re.sub(r", pages ([\d, ]+) and (\d+)", r", பக்கங்கள் \1, \2", src)
+        src = re.sub(r", page (\d+)", r", பக்கம் \1", src)
+        return answer[:m.start()] + " ஆதாரம்: " + src
+
+    def validate(self, route: str, answer: str, refs: list, final: bool, language: str = "en") -> dict:
         """Citations as for chemistry (markers → one Source sentence). Every figure in the answer must appear in
         the passages Claude was given. `final=False`: report the unsupported figures so Claude can be asked again;
         `final=True`: remove the sentences that still contain them."""
         stored = self._passages(route, [r.chunk_id for r in refs])
         passages = [stored[r.chunk_id] for r in refs if r.chunk_id in stored]
-        bad = ungrounded(re.sub(r"\[\d{1,2}(?:\s*,\s*\d{1,2})*\]", "", answer), passages)
+        # The known differences given to Claude were checked figure by figure against the documents: they count too.
+        notes = " ".join(COLLECTIONS[route].sources().get("known_differences", []))
+        bad = ungrounded(re.sub(r"\[\d{1,2}(?:\s*,\s*\d{1,2})*\]", "", answer), passages, notes)
         warnings = []
         if bad and final:
             kept = _drop_sentences_with(answer, bad)
@@ -179,4 +230,6 @@ class KnowledgeService:
         v = answer_validator.validate(answer, refs, None)
         v["warnings"] = [w for w in v["warnings"] if not w.startswith("formula")] + warnings
         v["ungrounded"] = [] if final else bad
+        if answer_language(route, language) == "ta":
+            v["answer"] = self._source_in_tamil(route, v["answer"])
         return v

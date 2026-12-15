@@ -77,8 +77,25 @@ def _prose_in_block_order(doc: DocumentInfo, pages: list[Page]) -> list[Page]:
     return [q for q in strip_repeated_lines(out) if len(q.text) >= MIN_PAGE_CHARS]
 
 
+def _appropriation(doc: DocumentInfo) -> Extraction:
+    """The Appropriation Bill editions: clauses as pages, schedules as one passage per ministry / row group
+    (see knowledge.appropriation). The comparison report is saved next to the collection's index."""
+    from knowledge.appropriation import build, report
+
+    try:
+        built = build(doc.path)
+    except (ValueError, KeyError, RuntimeError) as exc:
+        raise ExtractionError(f"Appropriation Bill not indexed: {exc}") from exc
+    report(doc.path.parents[1] / "data" / "reports" / (doc.path.stem + ".json"), built["report"])
+    return Extraction(pages=[Page(n, text, section) for n, text, section in built["pages"]])
+
+
 def extractor_for(english_pages_only: bool = False):
     def run(doc: DocumentInfo) -> Extraction:
+        from knowledge.appropriation import is_appropriation_bill
+
+        if is_appropriation_bill(doc.path):
+            return _appropriation(doc)
         if doc.path.suffix.lower() == ".pdf":
             import pymupdf
 

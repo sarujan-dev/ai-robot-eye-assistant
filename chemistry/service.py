@@ -144,8 +144,9 @@ class ChemistryService:
         out["ms"] = round((time.perf_counter() - t0) * 1000, 2)
         return out
 
-    def validate(self, answer: str, passages: list[dict], calculation: dict | None, route: str | None = None, final: bool = True) -> dict:
+    def validate(self, answer: str, passages: list[dict], calculation: dict | None, route: str | None = None, final: bool = True,
+                 language: str = "en") -> dict:
         refs = [PassageRef(int(p["chunkId"]), str(p["title"]), int(p.get("page") or 0)) for p in passages]
         if route in COLLECTIONS:
-            return self.knowledge.validate(route, answer, refs, final)
+            return self.knowledge.validate(route, answer, refs, final, language)
         return answer_validator.validate(answer, refs, calculation)  # type: ignore[arg-type]

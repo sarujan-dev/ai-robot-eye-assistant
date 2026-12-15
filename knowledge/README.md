@@ -29,19 +29,23 @@ knowledge/hybrid.py: vector search + BM25 keywords (reciprocal rank fusion) in t
   → TTS → the asking tablet
 ```
 
-Web search (the existing official-first search) is used only when the person asks for the latest/current
-information, or for tourism questions the brochures do not cover or about changeable facts (fees, opening hours).
-Budget questions the official documents do not cover are answered from the documents: the robot says what is
-not available rather than quoting news.
+With the robots Cara and Mira (`ROBOT_TOPICS_ONLY=on`, the default) answers come from the local documents only:
+no web search, and anything outside Chemistry, Budget 2027 and Eastern Province tourism gets a short refusal
+(see `docs/ROBOTS.md`). With `ROBOT_TOPICS_ONLY=off` (the earlier general assistant) web search (official-first) is
+used when the person asks for the latest/current information, or for tourism questions the brochures do not cover
+or about changeable facts (fees, opening hours); budget questions stay with the official documents.
 
-Answers are in English (as for chemistry), also for Tamil and Sinhala questions.
+Answers are in English (as for chemistry), also for Tamil and Sinhala questions, except **budget questions asked
+in Tamil: those are answered in Tamil** (the Appropriation Bill exists in Tamil), with figures as digits exactly as in
+the documents, the official Tamil terms, and the source line in Tamil (document titles from `"title_ta"` in each
+`.meta.json`). The Tamil voice reads "ரூபா 250,000,000,000" correctly ("25,000 கோடி").
 
 ## Commands
 
 ```bash
 ai-service/.venv/bin/python knowledge/scripts/index.py all            # new/changed documents only
 ai-service/.venv/bin/python knowledge/scripts/index.py budget --rebuild
-ai-service/.venv/bin/python -m pytest -q knowledge/tests             # 41 tests
+ai-service/.venv/bin/python -m pytest -q knowledge/tests             # 53 tests
 node scripts/knowledge-check.mjs                                      # live, through the voice pipeline (stack running)
 ```
 
@@ -60,6 +64,20 @@ index drops documents whose files are removed). Trilingual PDFs: set `"english_p
 - **Tables**: each passage from a table page carries the table title, unit and column years (e.g. "Summary of
   Expenditure by Category | columns: 2025 2026 2027 2028 2029 | Rs.Million").
 - **Two-column prose** (Fiscal Position Report): read column by column.
+- **Appropriation Bill 2027, English and Tamil editions** (`knowledge/appropriation.py`, sidecar `"kind":
+  "appropriation_bill"` with page ranges): selectable text, no OCR. The Tamil edition's text layer is broken
+  (doubled vowel signs, unmapped glyphs); it is read with poppler `pdftotext` and repaired by
+  `knowledge/tamil_text.py` (rules checked against the printed pages). The three schedules are read as tables:
+  - First Schedule: one passage per ministry/spending unit with its printed recurrent and capital figures, heads and
+    programmes, **English and Tamil names together** and both editions' page numbers;
+  - Second Schedule (charged expenditure) and Third Schedule (advance account limits): rows with labelled columns.
+  The parse must add up to every printed total, and every figure of the two editions is compared (1,103 figures:
+  all equal). Equal schedules are indexed once (bilingual) instead of twice; if any figure differed, the Tamil
+  document would not be indexed and the difference would be reported. The clauses are indexed in both languages.
+  A report per edition is written to `budget2027/data/reports/`. If either edition's file changes, run
+  `index.py budget --rebuild` (each edition reads the other).
+- **Known differences between documents** (`sources.json` → `known_differences`, checked figure by figure) are
+  given to Claude, which then gives both figures with their sources instead of choosing.
 
 ## Limitations
 

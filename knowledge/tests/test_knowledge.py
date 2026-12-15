@@ -57,7 +57,7 @@ def test_routing(q, route):
 
 def test_tamil_and_sinhala_search_in_english():
     assert classify_domain("திருகோணமலையில் பார்க்க வேண்டிய இடங்கள் என்ன?").english_terms == ["Trincomalee"]
-    assert "education" in classify_domain("2027 வரவு செலவுத் திட்டத்தில் கல்விக்கு எவ்வளவு?").english_terms
+    assert "Ministry of Education allocation" in classify_domain("2027 வரவு செலவுத் திட்டத்தில் கல்விக்கு எவ்வளவு?").english_terms
 
 
 def test_ocr_spacing_repair_keeps_place_names():
@@ -132,7 +132,7 @@ def test_budget_retrieval_has_status_and_only_budget_documents(service):
     r = service.prepare("What is the budget deficit for 2027?")
     assert r["route"] == "budget" and r["passages"]
     assert "status:" in r["context"] and "Chemistry 2e" not in r["context"]
-    assert "NOT in the robot's collection" in r["system"] and "Appropriation Act 2027" in r["system"]
+    assert "NOT in your collection" in r["system"] and "Appropriation Act 2027" in r["system"]
 
 
 def test_follow_up_rounds_keep_the_collection(service):

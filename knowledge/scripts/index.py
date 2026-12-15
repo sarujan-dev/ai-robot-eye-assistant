@@ -42,6 +42,15 @@ def main() -> int:
             status = 1
         print(f"{c.name}: {st['documents']} documents, {st['passages']} passages, index {s.index_path}")
         for d in store.list_documents():
+            rep = s.data_dir / "reports" / (Path(d["rel_path"]).stem + ".json")
+            if rep.exists():  # read as tables, not page by page (knowledge/appropriation.py)
+                import json
+
+                r = json.loads(rep.read_text(encoding="utf-8"))
+                print(f"  {d['rel_path']}: {d['title']} ({d['chunks']} passages from a {r['pdf_pages']}-page PDF; "
+                      f"figures compared with the other edition: {sum(r.get('figures_compared', {}).values())}, "
+                      f"differences: {len(r['differences'])}; report {rep})")
+                continue
             print(f"  {d['rel_path']}: {d['title']} ({d['chunks']} passages from {d['pages'] - d['empty_pages']} of {d['pages']} pages)")
         store.close()
     return status

@@ -55,6 +55,20 @@ describe("tablet sessions", () => {
     }
   });
 
+  it("pairs with a 6-digit code and locks a tablet's pairing after 10 wrong codes", async () => {
+    const { secret } = await s.ctx.tablets.register("code-a");
+    expect(secret).toMatch(/^\d{6}$/);
+    const sessions = s.ctx.sessions;
+    const wrongCode = secret === "000000" ? "000001" : "000000";
+    const attempt = (code: string) => sessions.create("code-a", code).then(() => 201, (e: { status: number }) => e.status);
+    for (let i = 0; i < 9; i++) expect(await attempt(wrongCode)).toBe(401);
+    expect(await attempt(secret)).toBe(201); // a correct code resets the count
+    for (let i = 0; i < 10; i++) expect(await attempt(wrongCode)).toBe(401);
+    expect(await attempt(secret)).toBe(429); // locked, even for the right code
+    expect((await login(s, "code-a", secret)).res.status).toBe(429);
+    await expect(sessions.create("nobody", wrongCode)).rejects.toMatchObject({ status: 401 }); // unknown names lock nothing
+  });
+
   it("validates the request body", async () => {
     const res = await fetch(`${s.base}/api/session/create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tabletId: "x" }) });
     expect(res.status).toBe(400);

@@ -58,7 +58,7 @@ export function clearSession(): void {
 
 /** Reads `#pair=<tabletId>.<secret>`, stores it, and removes it from the address bar. */
 export function consumePairingFragment(): Pairing | null {
-  const m = /^#pair=([^.]+)\.([A-Za-z0-9_-]{16,128})$/.exec(window.location.hash);
+  const m = /^#pair=([^.]+)\.(\d{6}|[A-Za-z0-9_-]{16,128})$/.exec(window.location.hash);
   if (!m) return null;
   const pairing = { tabletId: decodeURIComponent(m[1]!), secret: m[2]! };
   savePairing(pairing);

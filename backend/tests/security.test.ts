@@ -82,7 +82,7 @@ describe("brute force", () => {
     try {
       await registerTablet(limited, "brute-1");
       const codes: number[] = [];
-      for (let i = 0; i < 25; i++) codes.push((await login(limited, "brute-1", `wrong-secret-${i}-xxxxxxxx`)).res.status);
+      for (let i = 0; i < 25; i++) codes.push((await login(limited, `brute-${i}`, `wrong-secret-${i}-xxxxxxxx`)).res.status);
       expect(codes.slice(0, 20).every((c) => c === 401)).toBe(true);
       expect(codes.slice(20)).toContain(429);
     } finally {

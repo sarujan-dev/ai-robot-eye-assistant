@@ -5,7 +5,8 @@ import { sessionOf } from "../middleware/auth.js";
 
 const CreateSession = z.object({
   tabletId: z.string().min(1).max(32),
-  secret: z.string().min(16).max(128),
+  // A 6-digit pairing code (wrong guesses lock the tablet's pairing) or a long random secret.
+  secret: z.string().trim().regex(/^(\d{6}|[A-Za-z0-9_-]{16,128})$/),
 });
 
 export function sessionController(ctx: AppContext) {

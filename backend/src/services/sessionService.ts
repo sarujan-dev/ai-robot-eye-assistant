@@ -16,20 +16,30 @@ export interface CreatedSession {
  * so a leaked old token stops working and conversations never overlap.
  */
 export class SessionService {
+  /** Wrong pairing codes per tablet since the server started. At MAX_FAILURES that tablet's pairing is locked
+   *  (tablets already paired keep working); restarting the server unlocks it. Guards the short 6-digit codes. */
+  static readonly MAX_FAILURES = 10;
+  private readonly failures = new Map<string, number>();
+
   constructor(
     private readonly db: Db,
     private readonly ttlHours: number,
   ) {}
 
   async create(label: string, secret: string): Promise<CreatedSession> {
+    if ((this.failures.get(label) ?? 0) >= SessionService.MAX_FAILURES) {
+      throw new AppError(429, "pairing_locked", "Pairing for this tablet is locked after too many wrong codes. Ask the operator.");
+    }
     const tablet = await this.db.tablet.findUnique({ where: { label } });
     // Same error for unknown tablet, wrong secret and disabled tablet: reveals nothing to a guesser.
     // A dummy comparison keeps timing similar when the tablet does not exist.
     const valid = safeEqual(sha256(secret), tablet?.secretHash ?? sha256(`missing:${randomToken(8)}`));
     if (!tablet || !valid || !tablet.enabled) {
+      if (tablet && !valid) this.failures.set(label, (this.failures.get(label) ?? 0) + 1);
       throw new AppError(401, "invalid_credentials", "This tablet is not paired with the server.");
     }
 
+    this.failures.delete(label);
     const now = new Date();
     const previous = await this.db.session.findMany({ where: { tabletId: tablet.id, endedAt: null }, select: { id: true } });
     const token = randomToken();

@@ -20,11 +20,11 @@ function lanAddress(): string {
 
 function printPairing(label: string, secret: string) {
   const frontend = process.env.FRONTEND_URL ?? `https://${lanAddress()}:${process.env.HTTPS_PORT ?? 4443}`;
-  console.log(`\nTablet:  ${label}`);
-  console.log(`Secret:  ${secret}`);
-  console.log(`\nOpen this link once on the tablet to pair it (the secret is in the #fragment, never sent to the server):`);
+  console.log(`\nTablet ID:     ${label}`);
+  console.log(`Pairing code:  ${secret}`);
+  console.log(`\nOpen this link once on the tablet to pair it (the code is in the #fragment, never sent to the server),\nor type the tablet ID and pairing code on the tablet's pairing screen:`);
   console.log(`  ${frontend}/#pair=${encodeURIComponent(label)}.${secret}`);
-  console.log(`\nThe secret is shown only now. Store it safely or rotate it later.\n`);
+  console.log(`\nThe code is shown only now. After 10 wrong codes, pairing for this tablet locks until the server restarts.\n`);
 }
 
 const [command, label] = process.argv.slice(2);
